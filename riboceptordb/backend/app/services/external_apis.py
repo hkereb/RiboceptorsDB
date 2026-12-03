@@ -1,0 +1,99 @@
+import logging
+from typing import Any, Dict, Optional
+import httpx
+from app.config import settings
+
+logger = logging.getLogger(__name__)
+
+
+class ExternalBioAPIClient:
+    """Klient HTTP dla NCBI E-utilities (Taxonomy) oraz RCSB PDB REST API."""
+
+    NCBI_SUMMARY_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi"
+    RCSB_ENTRY_URL = "https://data.rcsb.org/rest/v1/core/entry"
+
+    @classmethod
+    def fetch_ncbi_taxonomy(
+        cls,
+        ncbi_taxid: int,
+        fallback_scientific_name: str,
+        fallback_common_name: Optional[str] = None,
+        fallback_rank: str = "species",
+    ) -> Dict[str, Any]:
+        """Pobiera nazwę naukową, zwyczajową i rangę z NCBI Taxonomy API."""
+        try:
+            params = {
+                "db": "taxonomy",
+                "id": str(ncbi_taxid),
+                "retmode": "json",
+                "email": settings.ncbi_email,
+            }
+            with httpx.Client(timeout=settings.external_api_timeout) as client:
+                resp = client.get(cls.NCBI_SUMMARY_URL, params=params)
+                resp.raise_for_status()
+                data = resp.json()
+
+            record = data.get("result", {}).get(str(ncbi_taxid), {})
+            sci_name = record.get("scientificname") or fallback_scientific_name
+            common_name = record.get("commonname") or fallback_common_name
+            rank = record.get("rank") or fallback_rank
+
+            logger.info(f"[NCBI API] Pobrano takson {ncbi_taxid}: {sci_name} ({rank})")
+            return {
+                "ncbi_taxid": ncbi_taxid,
+                "scientific_name": sci_name,
+                "common_name": common_name,
+                "rank": rank.lower(),
+            }
+        except Exception as exc:
+            logger.warning(
+                f"[NCBI API Fallback] Nie udało się pobrać taxid={ncbi_taxid} ({exc}). "
+                f"Używam danych lokalnych: {fallback_scientific_name}."
+            )
+            return {
+                "ncbi_taxid": ncbi_taxid,
+                "scientific_name": fallback_scientific_name,
+                "common_name": fallback_common_name,
+                "rank": fallback_rank.lower(),
+            }
+
+    @classmethod
+    def fetch_rcsb_pdb_metadata(
+        cls,
+        pdb_id: str,
+        fallback_resolution: Optional[float] = None,
+        fallback_method: str = "X-RAY DIFFRACTION",
+    ) -> Dict[str, Any]:
+        """Pobiera rozdzielczość (Å) oraz metodę eksperymentalną z RCSB PDB API."""
+        clean_id = pdb_id.strip().upper()
+        try:
+            url = f"{cls.RCSB_ENTRY_URL}/{clean_id}"
+            with httpx.Client(timeout=settings.external_api_timeout) as client:
+                resp = client.get(url)
+                resp.raise_for_status()
+                data = resp.json()
+
+            exptl = data.get("exptl", [{}])
+            method = exptl[0].get("method", fallback_method) if exptl else fallback_method
+
+            info = data.get("rcsb_entry_info", {})
+            res_list = info.get("resolution_combined", [])
+            resolution = float(res_list[0]) if res_list else fallback_resolution
+
+            logger.info(
+                f"[RCSB PDB API] Pobrano strukturę {clean_id}: {method}, res={resolution} Å"
+            )
+            return {
+                "pdb_id": clean_id,
+                "resolution": resolution,
+                "method": method,
+            }
+        except Exception as exc:
+            logger.warning(
+                f"[RCSB PDB Fallback] Błąd dla {clean_id} ({exc}). Używam danych lokalnych."
+            )
+            return {
+                "pdb_id": clean_id,
+                "resolution": fallback_resolution,
+                "method": fallback_method,
+            }

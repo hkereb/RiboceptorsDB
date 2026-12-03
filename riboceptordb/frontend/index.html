@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DB Prototype - v1.6</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.4;
+      color: #222;
+      background: #fff;
+      margin: 20px;
+      max-width: 1300px;
+    }
+    h1, h2, h3, h4 { margin: 0 0 8px 0; }
+    h1 { font-size: 20px; border-bottom: 2px solid #333; padding-bottom: 6px; margin-bottom: 12px; }
+    h2 { font-size: 16px; margin-top: 16px; background: #eee; padding: 6px 8px; border: 1px solid #ccc; }
+    h3 { font-size: 14px; margin-top: 14px; color: #333; }
+    fieldset { border: 1px solid #ccc; padding: 10px 12px; margin-bottom: 16px; background: #fafafa; }
+    legend { font-weight: bold; padding: 0 6px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 13px; }
+    th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: #f0f0f0; font-weight: bold; }
+    tr.selected-row { background-color: #e6f2ff; }
+    tr.clickable:hover { background-color: #f5f5f5; cursor: pointer; }
+    .mono { font-family: monospace; font-size: 12px; word-break: break-all; }
+    .filters-grid { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+    .filter-item label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 3px; }
+    .filter-item input, .filter-item select { padding: 4px 6px; font-size: 13px; }
+    button { padding: 4px 10px; cursor: pointer; }
+    .muted { color: #666; font-size: 12px; }
+    .box { border: 1px solid #ccc; padding: 10px; margin-bottom: 12px; }
+  </style>
+</head>
+<body x-data="riboceptorApp()" x-init="init()">
+
+  <h1>
+    DB Prototype - v1.6
+    <span class="muted" style="float: right; font-weight: normal;">
+      <a href="http://localhost:8000/docs" target="_blank">[FastAPI Swagger Docs]</a>
+    </span>
+  </h1>
+
+  <fieldset>
+    <legend>Query Filters</legend>
+    <div class="filters-grid">
+      <div class="filter-item">
+        <label>Keyword / ID / Rfam:</label>
+        <input type="text" x-model="filters.q" @input.debounce.300ms="fetchRecords()" placeholder="e.g. c-di-GMP, RF00059" />
+      </div>
+
+      <div class="filter-item">
+        <label>Organism / Clade (recursive taxonomy):</label>
+        <select x-model="filters.ncbi_taxid" @change="fetchRecords()">
+          <option value="">-- All --</option>
+          <template x-for="org in availableFilters.organisms" :key="org.ncbi_taxid">
+            <option :value="org.ncbi_taxid" x-text="`${org.scientific_name} [${org.rank_name || 'taxon'}] (taxid:${org.ncbi_taxid})`"></option>
+          </template>
+        </select>
+      </div>
+
+      <div class="filter-item">
+        <label>Stimulus Category:</label>
+        <select x-model="filters.stimulus_category" @change="fetchRecords()">
+          <option value="">-- All --</option>
+          <template x-for="cat in availableFilters.stimulus_categories" :key="cat">
+            <option :value="cat" x-text="cat"></option>
+          </template>
+        </select>
+      </div>
+
+      <div class="filter-item">
+        <label>Domain Architecture:</label>
+        <select x-model="filters.architecture" @change="fetchRecords()">
+          <option value="">-- All --</option>
+          <option value="aptazyme_overlapping">Aptazyme (overlapping)</option>
+          <option value="aptazyme_adjacent">Aptazyme (adjacent)</option>
+          <option value="riboswitch_only">Motif only (no ribozyme)</option>
+        </select>
+      </div>
+
+      <div class="filter-item">
+        <label>Validation Status:</label>
+        <select x-model="filters.validation_status" @change="fetchRecords()">
+          <option value="">-- All --</option>
+          <template x-for="st in availableFilters.validation_statuses" :key="st">
+            <option :value="st" x-text="st"></option>
+          </template>
+        </select>
+      </div>
+
+      <div class="filter-item">
+        <button @click="resetFilters()">Reset Filters</button>
+      </div>
+    </div>
+  </fieldset>
+
+  <h2>1. Search Results — Table: <code>riboceptor</code> (<span x-text="records.length"></span> records found)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Entry ID</th>
+        <th>Name</th>
+        <th>Organism (NCBI TaxID)</th>
+        <th>Genomic Context</th>
+        <th>Validation Status</th>
+        <th>Sensed Stimuli</th>
+        <th>Aptazyme Intersection</th>
+      </tr>
+    </thead>
+    <tbody>
+      <template x-for="item in records" :key="item.id">
+        <tr class="clickable" :class="selected && selected.id === item.id ? 'selected-row' : ''" @click="selectRecord(item.id)">
+          <td class="mono" x-text="item.canonical_id"></td>
+          <td><strong x-text="item.name"></strong></td>
+          <td>
+            <em x-text="item.taxonomy.scientific_name"></em>
+            (<span class="mono" x-text="item.taxonomy.ncbi_taxid"></span>)
+          </td>
+          <td class="mono" x-text="item.genomic_context"></td>
+          <td class="mono" x-text="item.validation_status"></td>
+          <td x-text="item.primary_stimuli.join(', ') || 'None'"></td>
+          <td class="mono" x-text="item.is_aptazyme ? `Yes (${item.aptazyme_interaction})` : 'No'"></td>
+        </tr>
+      </template>
+    </tbody>
+  </table>
+
+  <template x-if="selected">
+    <div>
+      <h2>2. Record Inspector — Selected: <span class="mono" x-text="selected.canonical_id"></span> (<span x-text="selected.name"></span>)</h2>
+
+      <h3>Table: <code>riboceptor</code> &amp; Joined <code>taxonomy</code> / <code>taxonomy_rank</code></h3>
+      <table>
+        <tbody>
+          <tr>
+            <th style="width: 220px;">Database ID / Canonical ID</th>
+            <td class="mono" x-text="`${selected.id} / ${selected.canonical_id}`"></td>
+            <th style="width: 220px;">Genomic Context</th>
+            <td class="mono" x-text="selected.genomic_context"></td>
+          </tr>
+          <tr>
+            <th>Organism (scientific_name)</th>
+            <td>
+              <em x-text="selected.taxonomy.scientific_name"></em>
+              <span class="muted" x-text="selected.taxonomy.common_name ? `(${selected.taxonomy.common_name})` : ''"></span>
+            </td>
+            <th>Validation Status</th>
+            <td class="mono" x-text="selected.validation_status"></td>
+          </tr>
+          <tr>
+            <th>NCBI TaxID / Rank</th>
+            <td>
+              <a :href="`https://www.ncbi.nlm.nih.gov/Taxonomy/Browser/wwwtax.cgi?id=${selected.taxonomy.ncbi_taxid}`" target="_blank" class="mono" x-text="selected.taxonomy.ncbi_taxid"></a>
+              (rank: <span class="mono" x-text="selected.taxonomy.rank_name"></span>)
+            </td>
+            <th>Full Sequence Length</th>
+            <td class="mono" x-text="`${selected.sequence_length} nt`"></td>
+          </tr>
+          <tr>
+            <th>Full Sequence (5' &rarr; 3')</th>
+            <td colspan="3" class="mono" x-text="selected.full_sequence"></td>
+          </tr>
+          <template x-if="selected.prediction_metadata">
+            <tr>
+              <th>Prediction Metadata (JSONB)</th>
+              <td colspan="3" class="mono"><pre style="margin: 0; white-space: pre-wrap;" x-text="JSON.stringify(selected.prediction_metadata, null, 2)"></pre></td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+
+      <h3>Table: <code>motif_ribozyme_intersection</code> (Computed from Domain Coordinates)</h3>
+      <template x-if="selected.intersections.length === 0">
+        <p class="muted">No records in <code>motif_ribozyme_intersection</code> (this entry has no catalytic ribozyme domain paired with a motif).</p>
+      </template>
+      <template x-if="selected.intersections.length > 0">
+        <table>
+          <thead>
+            <tr>
+              <th>Intersection ID</th>
+              <th>Motif (ID &amp; Name)</th>
+              <th>Ribozyme (ID, Name &amp; Class)</th>
+              <th>Computed <code>interaction_type</code></th>
+              <th><code>shared_nucleotides_count</code></th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="inter in selected.intersections" :key="inter.id">
+              <tr>
+                <td class="mono" x-text="inter.id"></td>
+                <td x-text="`#${inter.motif_id}: ${inter.motif_name}`"></td>
+                <td x-text="`#${inter.ribozyme_id}: ${inter.ribozyme_name} (${inter.ribozyme_class})`"></td>
+                <td class="mono"><strong x-text="inter.interaction_type"></strong></td>
+                <td class="mono" x-text="inter.shared_nucleotides_count"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </template>
+
+      <h3>Table: <code>structural_motif</code> (with linked <code>stimulus</code>, <code>cofactor</code>, and <code>structure_3d</code>)</h3>
+      <template x-for="m in selected.motifs" :key="m.id">
+        <div class="box">
+          <table>
+            <thead>
+              <tr>
+                <th>Motif ID</th>
+                <th>Name</th>
+                <th>Rfam ID</th>
+                <th>Start Coord</th>
+                <th>End Coord</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono" x-text="m.id"></td>
+                <td><strong x-text="m.name"></strong></td>
+                <td class="mono">
+                  <template x-if="m.rfam_id">
+                    <a :href="`https://rfam.org/family/${m.rfam_id}`" target="_blank" x-text="m.rfam_id"></a>
+                  </template>
+                  <template x-if="!m.rfam_id"><span>NULL</span></template>
+                </td>
+                <td class="mono" x-text="m.start_coord"></td>
+                <td class="mono" x-text="m.end_coord"></td>
+              </tr>
+              <tr>
+                <th><code>sequence_fasta</code></th>
+                <td colspan="4" class="mono" x-text="m.sequence_fasta"></td>
+              </tr>
+              <tr>
+                <th><code>dot_bracket</code> (2D)</th>
+                <td colspan="4" class="mono" x-text="m.dot_bracket || 'NULL'"></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h4>&rarr; Linked Table: <code>motif_stimulus_senses</code> &amp; <code>stimulus</code></h4>
+          <table>
+            <thead>
+              <tr>
+                <th>Stimulus Name</th>
+                <th>Category</th>
+                <th>Kd Value &amp; Unit</th>
+                <th>Activation Threshold</th>
+                <th>Evidence Level</th>
+                <th>PubChem ID</th>
+                <th>ChEBI ID</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template x-for="st in m.stimuli" :key="st.stimulus_id">
+                <tr>
+                  <td x-text="st.name"></td>
+                  <td class="mono" x-text="st.category"></td>
+                  <td class="mono" x-text="st.kd_value !== null ? `${st.kd_value} ${st.kd_unit}` : 'NULL'"></td>
+                  <td x-text="st.activation_threshold || 'NULL'"></td>
+                  <td class="mono" x-text="st.evidence_level"></td>
+                  <td class="mono">
+                    <template x-if="st.pubchem_id">
+                      <a :href="`https://pubchem.ncbi.nlm.nih.gov/compound/${st.pubchem_id}`" target="_blank" x-text="st.pubchem_id"></a>
+                    </template>
+                    <template x-if="!st.pubchem_id"><span>NULL</span></template>
+                  </td>
+                  <td class="mono" x-text="st.chebi_id || 'NULL'"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+
+          <h4>&rarr; Linked Table: <code>motif_cofactor_needs</code> &amp; <code>cofactor</code></h4>
+          <template x-if="m.cofactors.length === 0">
+            <p class="muted">0 linked cofactor rows.</p>
+          </template>
+          <template x-if="m.cofactors.length > 0">
+            <table>
+              <thead>
+                <tr>
+                  <th>Cofactor Name</th>
+                  <th>ChEBI ID</th>
+                  <th>Required Concentration</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="cf in m.cofactors" :key="cf.cofactor_id">
+                  <tr>
+                    <td x-text="cf.name"></td>
+                    <td class="mono" x-text="cf.chebi_id"></td>
+                    <td x-text="cf.concentration || 'NULL'"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </template>
+
+          <h4>&rarr; Linked Table: <code>structure_3d</code></h4>
+          <template x-if="m.structures_3d.length === 0">
+            <p class="muted">0 linked 3D structure rows.</p>
+          </template>
+          <template x-if="m.structures_3d.length > 0">
+            <table>
+              <thead>
+                <tr>
+                  <th>PDB ID</th>
+                  <th>Experimental Method</th>
+                  <th>Resolution (&Aring;)</th>
+                  <th>Conformation State</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="s3d in m.structures_3d" :key="s3d.id">
+                  <tr>
+                    <td class="mono">
+                      <a :href="`https://www.rcsb.org/structure/${s3d.pdb_id}`" target="_blank" x-text="s3d.pdb_id"></a>
+                    </td>
+                    <td x-text="s3d.method"></td>
+                    <td class="mono" x-text="s3d.resolution !== null ? s3d.resolution : 'NULL'"></td>
+                    <td class="mono" x-text="s3d.conformation_state"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </template>
+        </div>
+      </template>
+
+      <h3>Table: <code>ribozyme</code> (Catalytic Domains)</h3>
+      <template x-if="selected.ribozymes.length === 0">
+        <p class="muted">0 rows in <code>ribozyme</code> for this transcript.</p>
+      </template>
+      <template x-if="selected.ribozymes.length > 0">
+        <table>
+          <thead>
+            <tr>
+              <th>Ribozyme ID</th>
+              <th>Name</th>
+              <th>Class</th>
+              <th>Rfam ID</th>
+              <th>Catalytic Activity</th>
+              <th>Coords (Start..End)</th>
+              <th>Sequence &amp; 2D Dot-Bracket</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="rz in selected.ribozymes" :key="rz.id">
+              <tr>
+                <td class="mono" x-text="rz.id"></td>
+                <td x-text="rz.name"></td>
+                <td x-text="rz.class_"></td>
+                <td class="mono" x-text="rz.rfam_id || 'NULL'"></td>
+                <td x-text="rz.catalytic_activity"></td>
+                <td class="mono" x-text="`${rz.start_coord}..${rz.end_coord}`"></td>
+                <td class="mono">
+                  <div>SEQ: <span x-text="rz.sequence_fasta"></span></div>
+                  <div>2D : <span x-text="rz.dot_bracket || 'NULL'"></span></div>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </template>
+
+      <h3>Table: <code>riboceptor_mechanism_triggers</code> &amp; <code>regulatory_mechanism</code></h3>
+      <template x-if="selected.mechanisms.length === 0">
+        <p class="muted">0 rows in <code>riboceptor_mechanism_triggers</code> (Orphan / unverified downstream regulatory mechanism).</p>
+      </template>
+      <template x-if="selected.mechanisms.length > 0">
+        <table>
+          <thead>
+            <tr>
+              <th>Mechanism ID</th>
+              <th>Mechanism Type</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="mech in selected.mechanisms" :key="mech.id">
+              <tr>
+                <td class="mono" x-text="mech.id"></td>
+                <td><strong x-text="mech.mechanism_type"></strong></td>
+                <td x-text="mech.description"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </template>
+
+      <h3>Table: <code>evidence_source</code> &amp; <code>reference</code> (Provenance)</h3>
+      <template x-if="!selected.evidence_sources || selected.evidence_sources.length === 0">
+        <p class="muted">0 provenance rows in <code>evidence_source</code>.</p>
+      </template>
+      <template x-if="selected.evidence_sources && selected.evidence_sources.length > 0">
+        <table>
+          <thead>
+            <tr>
+              <th>Source Type</th>
+              <th>Source / Accession</th>
+              <th>Literature Reference</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template x-for="es in selected.evidence_sources" :key="es.id">
+              <tr>
+                <td class="mono" x-text="es.source_type"></td>
+                <td>
+                  <strong x-text="es.source_name"></strong>
+                  <span class="mono muted" x-text="es.external_accession ? ` (${es.external_accession})` : ''"></span>
+                </td>
+                <td>
+                  <template x-if="es.reference">
+                    <div>
+                      <span x-text="es.reference.authors"></span>
+                      (<span x-text="es.reference.publication_year"></span>).
+                      <em x-text="es.reference.title"></em>.
+                      <strong x-text="es.reference.journal"></strong>.
+                      <template x-if="es.reference.pmid">
+                        <a :href="`https://pubmed.ncbi.nlm.nih.gov/${es.reference.pmid}/`" target="_blank" class="mono" x-text="`PMID:${es.reference.pmid}`"></a>
+                      </template>
+                    </div>
+                  </template>
+                  <template x-if="!es.reference"><span class="muted">NULL</span></template>
+                </td>
+                <td x-text="es.notes || 'NULL'"></td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </template>
+    </div>
+  </template>
+
+  <script>
+    function riboceptorApp() {
+      return {
+        records: [],
+        selected: null,
+        availableFilters: { organisms: [], stimulus_categories: [], validation_statuses: [] },
+        filters: { q: '', ncbi_taxid: '', stimulus_category: '', architecture: '', validation_status: '' },
+        apiPreview: { taxid: 7955, pdb: '7ELP', result: null },
+
+        async init() {
+          const fResp = await fetch('/api/filters');
+          this.availableFilters = await fResp.json();
+          await this.fetchRecords();
+        },
+
+        async fetchRecords() {
+          const params = new URLSearchParams();
+          Object.entries(this.filters).forEach(([k, v]) => {
+            if (v !== '' && v !== null) params.append(k, v);
+          });
+          const resp = await fetch(`/api/riboceptors?${params.toString()}`);
+          this.records = await resp.json();
+          if (this.records.length > 0) {
+            await this.selectRecord(this.records[0].id);
+          } else {
+            this.selected = null;
+          }
+        },
+
+        async selectRecord(id) {
+          const resp = await fetch(`/api/riboceptors/${id}`);
+          this.selected = await resp.json();
+        },
+
+        resetFilters() {
+          this.filters = { q: '', ncbi_taxid: '', stimulus_category: '', architecture: '', validation_status: '' };
+          this.fetchRecords();
+        }
+      };
+    }
+  </script>
+</body>
+</html>
