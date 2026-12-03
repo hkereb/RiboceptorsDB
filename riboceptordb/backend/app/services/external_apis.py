@@ -38,7 +38,7 @@ class ExternalBioAPIClient:
         fallback_common_name: Optional[str] = None,
         fallback_rank: str = "species",
     ) -> Dict[str, Any]:
-        """Pobiera nazwę naukową, zwyczajową i rangę z NCBI Taxonomy API."""
+        """Fetch scientific name, common name, and rank from the NCBI Taxonomy API."""
         try:
             params = {
                 "db": "taxonomy",
@@ -56,7 +56,7 @@ class ExternalBioAPIClient:
             common_name = record.get("commonname") or fallback_common_name
             rank = record.get("rank") or fallback_rank
 
-            logger.info(f"[NCBI API] Pobrano takson {ncbi_taxid}: {sci_name} ({rank})")
+            logger.info(f"[NCBI API] Fetched taxon {ncbi_taxid}: {sci_name} ({rank})")
             return {
                 "ncbi_taxid": ncbi_taxid,
                 "scientific_name": sci_name,
@@ -65,8 +65,8 @@ class ExternalBioAPIClient:
             }
         except Exception as exc:
             logger.warning(
-                f"[NCBI API Fallback] Nie udało się pobrać taxid={ncbi_taxid} ({exc}). "
-                f"Używam danych lokalnych: {fallback_scientific_name}."
+                f"[NCBI API Fallback] Failed to fetch taxid={ncbi_taxid} ({exc}). "
+                f"Using local fallback: {fallback_scientific_name}."
             )
             return {
                 "ncbi_taxid": ncbi_taxid,
@@ -82,7 +82,7 @@ class ExternalBioAPIClient:
         fallback_resolution: Optional[float] = None,
         fallback_method: str = "X-RAY DIFFRACTION",
     ) -> Dict[str, Any]:
-        """Pobiera rozdzielczość (Å) oraz metodę eksperymentalną z RCSB PDB API."""
+        """Fetch resolution (A) and experimental method from the RCSB PDB API."""
         clean_id = pdb_id.strip().upper()
         try:
             url = f"{cls.RCSB_ENTRY_URL}/{clean_id}"
@@ -99,7 +99,7 @@ class ExternalBioAPIClient:
             resolution = float(res_list[0]) if res_list else fallback_resolution
 
             logger.info(
-                f"[RCSB PDB API] Pobrano strukturę {clean_id}: {method}, res={resolution} Å"
+                f"[RCSB PDB API] Fetched structure {clean_id}: {method}, res={resolution} A"
             )
             return {
                 "pdb_id": clean_id,
@@ -108,7 +108,7 @@ class ExternalBioAPIClient:
             }
         except Exception as exc:
             logger.warning(
-                f"[RCSB PDB Fallback] Błąd dla {clean_id} ({exc}). Używam danych lokalnych."
+                f"[RCSB PDB Fallback] Error fetching {clean_id} ({exc}). Using local fallback."
             )
             return {
                 "pdb_id": clean_id,

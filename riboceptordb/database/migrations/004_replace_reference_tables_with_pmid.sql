@@ -116,8 +116,8 @@ DROP TABLE IF EXISTS "evidence_source";
 DROP TABLE IF EXISTS "reference";
 DROP TYPE IF EXISTS "source_type_enum";
 
-COMMENT ON COLUMN "riboceptor"."pmid" IS 'Numeryczny identyfikator PubMed (PMID) głównej publikacji opisującej ryboceptor (np. 20705859)';
-COMMENT ON COLUMN "motif_stimulus_senses"."pmid" IS 'Numeryczny identyfikator PubMed (PMID) publikacji potwierdzającej wiązanie bodźca lub wartość Kd';
-COMMENT ON COLUMN "structure_3d"."pmid" IS 'Numeryczny identyfikator PubMed (PMID) publikacji opisującej strukturę 3D (np. 16728979)';
+COMMENT ON COLUMN "riboceptor"."pmid" IS 'Numeric PubMed ID (PMID) of the primary publication characterizing or proposing the riboceptor (e.g. 20705859)';
+COMMENT ON COLUMN "motif_stimulus_senses"."pmid" IS 'Numeric PubMed ID (PMID) of the publication supporting the stimulus interaction or Kd value';
+COMMENT ON COLUMN "structure_3d"."pmid" IS 'Numeric PubMed ID (PMID) of the publication reporting the 3D structure (e.g. 16728979)';
 
 COMMIT;

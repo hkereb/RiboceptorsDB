@@ -206,169 +206,169 @@ CREATE UNIQUE INDEX ON "motif_cofactor_needs" ("motif_id", "cofactor_id");
 
 CREATE UNIQUE INDEX ON "riboceptor_mechanism_triggers" ("riboceptor_id", "mechanism_id");
 
-COMMENT ON TABLE "taxonomy_rank" IS 'Słownik poziomów hierarchii taksonomicznej';
+COMMENT ON TABLE "taxonomy_rank" IS 'Dictionary of taxonomic hierarchy levels';
 
-COMMENT ON COLUMN "taxonomy_rank"."id" IS 'Klucz główny';
+COMMENT ON COLUMN "taxonomy_rank"."id" IS 'Primary key';
 
-COMMENT ON COLUMN "taxonomy_rank"."name" IS 'Nazwa rangi, np. Domain, Phylum, Species, Strain.';
+COMMENT ON COLUMN "taxonomy_rank"."name" IS 'Taxonomic rank name (e.g. domain, phylum, species, strain)';
 
-COMMENT ON TABLE "taxonomy" IS 'Organizmy lub źródła metagenomiczne, w których występuje dany ryboceptor';
+COMMENT ON TABLE "taxonomy" IS 'Organisms or metagenomic sources in which a riboceptor occurs';
 
-COMMENT ON COLUMN "taxonomy"."ncbi_taxid" IS 'Oficjalny identyfikator z bazy NCBI Taxonomy (np. 562 dla E. coli, 32630 dla syntetycznych)';
+COMMENT ON COLUMN "taxonomy"."ncbi_taxid" IS 'Official NCBI Taxonomy identifier (e.g. 562 for E. coli, 32630 for synthetic constructs)';
 
-COMMENT ON COLUMN "taxonomy"."scientific_name" IS 'Oficjalna nazwa naukowa (łacińska)';
+COMMENT ON COLUMN "taxonomy"."scientific_name" IS 'Official scientific (Latin) name';
 
-COMMENT ON COLUMN "taxonomy"."common_name" IS 'Opcjonalna nazwa zwyczajowa';
+COMMENT ON COLUMN "taxonomy"."common_name" IS 'Optional common name';
 
-COMMENT ON COLUMN "taxonomy"."parent_id" IS 'Klucz obcy do samego siebie (relacja ) - umożliwia wyszukiwanie hierarchiczne';
+COMMENT ON COLUMN "taxonomy"."parent_id" IS 'Self-referencing foreign key enabling hierarchical taxonomy search';
 
-COMMENT ON COLUMN "taxonomy"."rank_id" IS 'Klucz obcy do tabeli taxonomy_rank (relacja )';
+COMMENT ON COLUMN "taxonomy"."rank_id" IS 'Foreign key to taxonomy_rank';
 
-COMMENT ON TABLE "riboceptor" IS 'Nadrzędny transkrypt RNA ("sznurek"), na którym osadzone są motywy czujnikowe i rybozymy';
+COMMENT ON TABLE "riboceptor" IS 'Parent RNA transcript carrying sensory motifs and optional catalytic ribozyme domains';
 
-COMMENT ON COLUMN "riboceptor"."id" IS 'Klucz główny nadrzędnego transkryptu';
+COMMENT ON COLUMN "riboceptor"."id" IS 'Primary key of the parent transcript';
 
-COMMENT ON COLUMN "riboceptor"."name" IS 'Zwyczajowa nazwa ryboceptora (np. thiC TPP riboswitch)';
+COMMENT ON COLUMN "riboceptor"."name" IS 'Common name of the riboceptor (e.g. thiC TPP riboswitch)';
 
-COMMENT ON COLUMN "riboceptor"."full_sequence" IS 'Pełna sekwencja nukleotydowa całego transkryptu (5'' -> 3'')';
+COMMENT ON COLUMN "riboceptor"."full_sequence" IS 'Full nucleotide sequence of the transcript (5'' -> 3'')';
 
-COMMENT ON COLUMN "riboceptor"."genomic_context" IS 'Lokalizacja w genomie (np. utr_5, cds, telomeric, synthetic_construct)';
+COMMENT ON COLUMN "riboceptor"."genomic_context" IS 'Genomic location (e.g. utr_5, cds, telomeric, synthetic_construct)';
 
-COMMENT ON COLUMN "riboceptor"."validation_status" IS 'Status weryfikacji eksperymentalnej, obliczeniowej lub hipotezy literaturowej (experimentally_verified / computationally_predicted / literature_hypothesis)';
+COMMENT ON COLUMN "riboceptor"."validation_status" IS 'Validation status (experimentally_verified / computationally_predicted / literature_hypothesis)';
 
-COMMENT ON COLUMN "riboceptor"."is_orphan" IS 'Czy ryboceptor ma nieznany ligand fizjologiczny (orphan riboswitch), niezależnie od statusu walidacji';
+COMMENT ON COLUMN "riboceptor"."is_orphan" IS 'Whether the riboceptor has an unknown physiological ligand (orphan riboswitch), independent of validation_status';
 
-COMMENT ON COLUMN "riboceptor"."taxonomy_id" IS 'Klucz obcy do organizmu (relacja )';
+COMMENT ON COLUMN "riboceptor"."taxonomy_id" IS 'Foreign key to the host organism in taxonomy';
 
-COMMENT ON COLUMN "riboceptor"."pmid" IS 'Numeryczny identyfikator PubMed (PMID) głównej publikacji opisującej ryboceptor (np. 20705859)';
+COMMENT ON COLUMN "riboceptor"."pmid" IS 'Numeric PubMed ID (PMID) of the primary publication characterizing or proposing the riboceptor (e.g. 20705859)';
 
-COMMENT ON COLUMN "riboceptor"."prediction_metadata" IS 'Ustrukturyzowane metadane predykcji obliczeniowych (JSONB: narzędzie, wersja, E-value, bit_score, parametry, confidence)';
+COMMENT ON COLUMN "riboceptor"."prediction_metadata" IS 'Structured computational prediction metadata (JSONB: tool, version, E-value, bit_score, parameters, confidence)';
 
-COMMENT ON COLUMN "riboceptor"."created_at" IS 'Data dodania rekordu';
+COMMENT ON COLUMN "riboceptor"."created_at" IS 'Timestamp when the record was created';
 
-COMMENT ON TABLE "structural_motif" IS 'Domena czujnikowa (aptamer) odpowiedzialna za wykrywanie bodźca';
+COMMENT ON TABLE "structural_motif" IS 'Sensory domain (aptamer) responsible for detecting a stimulus';
 
-COMMENT ON COLUMN "structural_motif"."id" IS 'Klucz główny domeny czujnikowej';
+COMMENT ON COLUMN "structural_motif"."id" IS 'Primary key of the sensory domain';
 
-COMMENT ON COLUMN "structural_motif"."riboceptor_id" IS 'Klucz obcy do nadrzędnego transkryptu (relacja ). Pozwala na układy tandemowe (1:N)';
+COMMENT ON COLUMN "structural_motif"."riboceptor_id" IS 'Foreign key to the parent transcript (supports 1:N tandem architectures)';
 
-COMMENT ON COLUMN "structural_motif"."name" IS 'Nazwa własna motywu/aptameru (np. THI-box)';
+COMMENT ON COLUMN "structural_motif"."name" IS 'Name of the motif or aptamer (e.g. THI-box)';
 
-COMMENT ON COLUMN "structural_motif"."rfam_id" IS 'Identyfikator rodziny z bazy Rfam (np. RF00059). Null dla zupełnie nowych konstrukcji syntetycznych';
+COMMENT ON COLUMN "structural_motif"."rfam_id" IS 'Rfam family identifier (e.g. RF00059); NULL for novel synthetic constructs';
 
-COMMENT ON COLUMN "structural_motif"."sequence_fasta" IS 'Sekwencja nukleotydowa samego czujnika';
+COMMENT ON COLUMN "structural_motif"."sequence_fasta" IS 'Nucleotide sequence of the sensory domain';
 
-COMMENT ON COLUMN "structural_motif"."dot_bracket" IS 'Struktura drugorzędowa (2D) w notacji dot-bracket (musi mieć tę samą długość co sequence_fasta)';
+COMMENT ON COLUMN "structural_motif"."dot_bracket" IS 'Secondary (2D) structure in dot-bracket notation (same length as sequence_fasta)';
 
-COMMENT ON COLUMN "structural_motif"."start_coord" IS 'Pozycja początkowa nukleotydu na nici nadrzędnej (RIBOCEPTOR)';
+COMMENT ON COLUMN "structural_motif"."start_coord" IS '1-based start nucleotide coordinate on the parent RIBOCEPTOR sequence';
 
-COMMENT ON COLUMN "structural_motif"."end_coord" IS 'Pozycja końcowa nukleotydu na nici nadrzędnej (RIBOCEPTOR)';
+COMMENT ON COLUMN "structural_motif"."end_coord" IS '1-based end nucleotide coordinate on the parent RIBOCEPTOR sequence';
 
-COMMENT ON TABLE "ribozyme" IS 'Domena katalityczna ("molekularne nożyczki") zdolna do przecinania RNA';
+COMMENT ON TABLE "ribozyme" IS 'Catalytic RNA domain capable of RNA cleavage or self-splicing';
 
-COMMENT ON COLUMN "ribozyme"."id" IS 'Klucz główny domeny katalitycznej';
+COMMENT ON COLUMN "ribozyme"."id" IS 'Primary key of the catalytic domain';
 
-COMMENT ON COLUMN "ribozyme"."riboceptor_id" IS 'Klucz obcy do nadrzędnego transkryptu (relacja )';
+COMMENT ON COLUMN "ribozyme"."riboceptor_id" IS 'Foreign key to the parent transcript';
 
-COMMENT ON COLUMN "ribozyme"."name" IS 'Nazwa własna instancji rybozymu';
+COMMENT ON COLUMN "ribozyme"."name" IS 'Name of the ribozyme instance';
 
-COMMENT ON COLUMN "ribozyme"."class" IS 'Klasa strukturalna rybozymu (np. Hammerhead, Twister, HDV, glmS)';
+COMMENT ON COLUMN "ribozyme"."class" IS 'Structural ribozyme class (e.g. Hammerhead, Twister, HDV, glmS)';
 
-COMMENT ON COLUMN "ribozyme"."rfam_id" IS 'Opcjonalny identyfikator rodziny z bazy Rfam';
+COMMENT ON COLUMN "ribozyme"."rfam_id" IS 'Optional Rfam family identifier';
 
-COMMENT ON COLUMN "ribozyme"."catalytic_activity" IS 'Typ reakcji chemicznej (np. self-cleavage, splicing)';
+COMMENT ON COLUMN "ribozyme"."catalytic_activity" IS 'Type of catalytic reaction (e.g. self-cleavage, splicing)';
 
-COMMENT ON COLUMN "ribozyme"."sequence_fasta" IS 'Sekwencja nukleotydowa domeny katalitycznej';
+COMMENT ON COLUMN "ribozyme"."sequence_fasta" IS 'Nucleotide sequence of the catalytic domain';
 
-COMMENT ON COLUMN "ribozyme"."dot_bracket" IS 'Struktura drugorzędowa (2D) rybozymu w notacji dot-bracket';
+COMMENT ON COLUMN "ribozyme"."dot_bracket" IS 'Secondary (2D) structure of the ribozyme in dot-bracket notation';
 
-COMMENT ON COLUMN "ribozyme"."start_coord" IS 'Pozycja początkowa na nici nadrzędnej (RIBOCEPTOR)';
+COMMENT ON COLUMN "ribozyme"."start_coord" IS '1-based start coordinate on the parent RIBOCEPTOR sequence';
 
-COMMENT ON COLUMN "ribozyme"."end_coord" IS 'Pozycja końcowa na nici nadrzędnej (RIBOCEPTOR)';
+COMMENT ON COLUMN "ribozyme"."end_coord" IS '1-based end coordinate on the parent RIBOCEPTOR sequence';
 
-COMMENT ON TABLE "stimulus" IS 'Czynnik środowiskowy lub chemiczny aktywujący motyw strukturalny';
+COMMENT ON TABLE "stimulus" IS 'Environmental or chemical trigger that activates a structural motif';
 
-COMMENT ON COLUMN "stimulus"."id" IS 'Klucz główny bodźca';
+COMMENT ON COLUMN "stimulus"."id" IS 'Primary key of the stimulus';
 
-COMMENT ON COLUMN "stimulus"."name" IS 'Nazwa bodźca/liganda (np. Thiamine pyrophosphate, c-di-GMP, Temperature)';
+COMMENT ON COLUMN "stimulus"."name" IS 'Name of the stimulus or ligand (e.g. Thiamine pyrophosphate, c-di-GMP, Temperature)';
 
-COMMENT ON COLUMN "stimulus"."category" IS 'Szeroka kategoria do filtrowania w interfejsie';
+COMMENT ON COLUMN "stimulus"."category" IS 'Broad category used for filtering in the UI';
 
-COMMENT ON COLUMN "stimulus"."pubchem_id" IS 'Identyfikator związku chemicznego w bazie PubChem (Null dla czynników fizycznych jak temperatura)';
+COMMENT ON COLUMN "stimulus"."pubchem_id" IS 'PubChem compound identifier (NULL for physical stimuli such as temperature)';
 
-COMMENT ON COLUMN "stimulus"."chebi_id" IS 'Opcjonalny identyfikator z bazy ChEBI';
+COMMENT ON COLUMN "stimulus"."chebi_id" IS 'Optional ChEBI identifier';
 
-COMMENT ON TABLE "cofactor" IS 'Cząsteczka pomocnicza niezbędna do prawidłowego zwinięcia struktury 3D motywu';
+COMMENT ON TABLE "cofactor" IS 'Auxiliary molecule required for proper 3D folding or activity of a motif';
 
-COMMENT ON COLUMN "cofactor"."id" IS 'Klucz główny kofaktora';
+COMMENT ON COLUMN "cofactor"."id" IS 'Primary key of the cofactor';
 
-COMMENT ON COLUMN "cofactor"."name" IS 'Nazwa cząsteczki pomocniczej (np. Mg2+, Heme, K+)';
+COMMENT ON COLUMN "cofactor"."name" IS 'Name of the auxiliary molecule (e.g. Mg2+, Heme, K+)';
 
-COMMENT ON COLUMN "cofactor"."chebi_id" IS 'Standardowy identyfikator z bazy ChEBI (np. CHEBI:18420 dla Mg2+)';
+COMMENT ON COLUMN "cofactor"."chebi_id" IS 'Standard ChEBI identifier (e.g. CHEBI:18420 for Mg2+)';
 
-COMMENT ON TABLE "regulatory_mechanism" IS 'Słownik biologicznych efektów/akcji wywoływanych przez aktywację ryboceptora';
+COMMENT ON TABLE "regulatory_mechanism" IS 'Dictionary of biological effects triggered by riboceptor activation';
 
-COMMENT ON COLUMN "regulatory_mechanism"."id" IS 'Klucz główny mechanizmu';
+COMMENT ON COLUMN "regulatory_mechanism"."id" IS 'Primary key of the regulatory mechanism';
 
-COMMENT ON COLUMN "regulatory_mechanism"."mechanism_type" IS 'Kategoria mechanizmu (np. Translation inhibition, Transcription attenuation, Self-cleavage)';
+COMMENT ON COLUMN "regulatory_mechanism"."mechanism_type" IS 'Mechanism category (e.g. Translation inhibition, Transcription attenuation, Self-cleavage)';
 
-COMMENT ON COLUMN "regulatory_mechanism"."description" IS 'Krótki opis działania mechanizmu';
+COMMENT ON COLUMN "regulatory_mechanism"."description" IS 'Short description of how the mechanism operates';
 
-COMMENT ON TABLE "structure_3d" IS 'Eksperymentalne modele przestrzenne 3D (zasilające wtyczkę Molstar na stronie)';
+COMMENT ON TABLE "structure_3d" IS 'Experimental 3D spatial models (linked to RCSB PDB entries)';
 
-COMMENT ON COLUMN "structure_3d"."id" IS 'Klucz główny modelu 3D';
+COMMENT ON COLUMN "structure_3d"."id" IS 'Primary key of the 3D model';
 
-COMMENT ON COLUMN "structure_3d"."motif_id" IS 'Klucz obcy do motywu strukturalnego (relacja )';
+COMMENT ON COLUMN "structure_3d"."motif_id" IS 'Foreign key to structural_motif';
 
-COMMENT ON COLUMN "structure_3d"."pdb_id" IS '4-znakowy identyfikator z bazy Protein Data Bank (np. 7ELP, 4GXY)';
+COMMENT ON COLUMN "structure_3d"."pdb_id" IS '4-character Protein Data Bank identifier (e.g. 7ELP, 4GXY)';
 
-COMMENT ON COLUMN "structure_3d"."resolution" IS 'Rozdzielczość modelu w angstremach (typ liczbowy FLOAT, np. 2.79 - bez jednostek tekstowych!). Null dla metod NMR';
+COMMENT ON COLUMN "structure_3d"."resolution" IS 'Model resolution in Angstroms (numeric FLOAT, e.g. 2.79; NULL for NMR)';
 
-COMMENT ON COLUMN "structure_3d"."method" IS 'Metoda eksperymentalna (np. X-RAY DIFFRACTION, CRYO-EM, SOLUTION NMR)';
+COMMENT ON COLUMN "structure_3d"."method" IS 'Experimental method (e.g. X-RAY DIFFRACTION, CRYO-EM, SOLUTION NMR)';
 
-COMMENT ON COLUMN "structure_3d"."conformation_state" IS 'Stan konformacyjny kieszeni wiążącej (Apo vs Holo)';
+COMMENT ON COLUMN "structure_3d"."conformation_state" IS 'Binding pocket conformational state (apo vs holo)';
 
-COMMENT ON COLUMN "structure_3d"."pmid" IS 'Numeryczny identyfikator PubMed (PMID) publikacji opisującej strukturę 3D (np. 16728979)';
+COMMENT ON COLUMN "structure_3d"."pmid" IS 'Numeric PubMed ID (PMID) of the publication reporting the 3D structure (e.g. 16728979)';
 
-COMMENT ON TABLE "motif_ribozyme_intersection" IS 'Tabela łącznikowa reprezentująca diament . Obecność rekordu w tej tabeli oznacza APTAZYM.';
+COMMENT ON TABLE "motif_ribozyme_intersection" IS 'Junction table linking sensory motifs and ribozymes; presence of a record indicates an aptazyme';
 
-COMMENT ON COLUMN "motif_ribozyme_intersection"."motif_id" IS 'Klucz obcy do STRUCTURAL_MOTIF';
+COMMENT ON COLUMN "motif_ribozyme_intersection"."motif_id" IS 'Foreign key to structural_motif';
 
-COMMENT ON COLUMN "motif_ribozyme_intersection"."ribozyme_id" IS 'Klucz obcy do RIBOZYME';
+COMMENT ON COLUMN "motif_ribozyme_intersection"."ribozyme_id" IS 'Foreign key to ribozyme';
 
-COMMENT ON COLUMN "motif_ribozyme_intersection"."interaction_type" IS 'Typ relacji przestrzennej wyliczany z koordynatów: Adjacent lub Overlapping';
+COMMENT ON COLUMN "motif_ribozyme_intersection"."interaction_type" IS 'Spatial relationship computed from coordinates: adjacent or overlapping';
 
-COMMENT ON COLUMN "motif_ribozyme_intersection"."shared_nucleotides_count" IS 'Liczba wspólnych nukleotydów (0 dla adjacent, >0 dla overlapping)';
+COMMENT ON COLUMN "motif_ribozyme_intersection"."shared_nucleotides_count" IS 'Number of shared nucleotides (0 for adjacent, >0 for overlapping)';
 
-COMMENT ON TABLE "motif_stimulus_senses" IS 'Tabela łącznikowa reprezentująca diament  wraz z parametrami kinetycznymi wiązania';
+COMMENT ON TABLE "motif_stimulus_senses" IS 'Junction table linking structural motifs to sensed stimuli along with binding kinetics and evidence';
 
-COMMENT ON COLUMN "motif_stimulus_senses"."motif_id" IS 'Klucz obcy do STRUCTURAL_MOTIF';
+COMMENT ON COLUMN "motif_stimulus_senses"."motif_id" IS 'Foreign key to structural_motif';
 
-COMMENT ON COLUMN "motif_stimulus_senses"."stimulus_id" IS 'Klucz obcy do STIMULUS';
+COMMENT ON COLUMN "motif_stimulus_senses"."stimulus_id" IS 'Foreign key to stimulus';
 
-COMMENT ON COLUMN "motif_stimulus_senses"."kd_value" IS 'Stała dysocjacji (powinowactwo wiązania) jako czysta wartość liczbowa';
+COMMENT ON COLUMN "motif_stimulus_senses"."kd_value" IS 'Dissociation constant (binding affinity) as a numeric value';
 
-COMMENT ON COLUMN "motif_stimulus_senses"."kd_unit" IS 'Jednostka dla kd_value (np. nM, uM, mM)';
+COMMENT ON COLUMN "motif_stimulus_senses"."kd_unit" IS 'Unit for kd_value (e.g. nM, uM, mM)';
 
-COMMENT ON COLUMN "motif_stimulus_senses"."activation_threshold" IS 'Próg aktywacji (np. konkretna temperatura)';
+COMMENT ON COLUMN "motif_stimulus_senses"."activation_threshold" IS 'Activation threshold (e.g. temperature shift or ligand concentration)';
 
-COMMENT ON COLUMN "motif_stimulus_senses"."evidence_level" IS 'Rozróżnia potwierdzone ligandy od hipotez dla orphan riboswitches';
+COMMENT ON COLUMN "motif_stimulus_senses"."evidence_level" IS 'Distinguishes confirmed ligands from putative hypotheses';
 
-COMMENT ON COLUMN "motif_stimulus_senses"."pmid" IS 'Numeryczny identyfikator PubMed (PMID) publikacji potwierdzającej wiązanie bodźca lub wartość Kd';
+COMMENT ON COLUMN "motif_stimulus_senses"."pmid" IS 'Numeric PubMed ID (PMID) of the publication supporting the stimulus interaction or Kd value';
 
-COMMENT ON TABLE "motif_cofactor_needs" IS 'Tabela łącznikowa reprezentująca diament ';
+COMMENT ON TABLE "motif_cofactor_needs" IS 'Junction table linking structural motifs to required cofactors';
 
-COMMENT ON COLUMN "motif_cofactor_needs"."motif_id" IS 'Klucz obcy do STRUCTURAL_MOTIF';
+COMMENT ON COLUMN "motif_cofactor_needs"."motif_id" IS 'Foreign key to structural_motif';
 
-COMMENT ON COLUMN "motif_cofactor_needs"."cofactor_id" IS 'Klucz obcy do COFACTOR';
+COMMENT ON COLUMN "motif_cofactor_needs"."cofactor_id" IS 'Foreign key to cofactor';
 
-COMMENT ON COLUMN "motif_cofactor_needs"."concentration" IS 'Wymagane stężenie kofaktora do poprawnego zwinięcia (np. 2 mM)';
+COMMENT ON COLUMN "motif_cofactor_needs"."concentration" IS 'Cofactor concentration required for proper folding (e.g. 2 mM)';
 
-COMMENT ON TABLE "riboceptor_mechanism_triggers" IS 'Tabela łącznikowa reprezentująca diament ';
+COMMENT ON TABLE "riboceptor_mechanism_triggers" IS 'Junction table linking riboceptors to downstream regulatory mechanisms';
 
-COMMENT ON COLUMN "riboceptor_mechanism_triggers"."riboceptor_id" IS 'Klucz obcy do RIBOCEPTOR';
+COMMENT ON COLUMN "riboceptor_mechanism_triggers"."riboceptor_id" IS 'Foreign key to riboceptor';
 
-COMMENT ON COLUMN "riboceptor_mechanism_triggers"."mechanism_id" IS 'Klucz obcy do REGULATORY_MECHANISM';
+COMMENT ON COLUMN "riboceptor_mechanism_triggers"."mechanism_id" IS 'Foreign key to regulatory_mechanism';
 
 ALTER TABLE "taxonomy" ADD FOREIGN KEY ("rank_id") REFERENCES "taxonomy_rank" ("id") DEFERRABLE INITIALLY IMMEDIATE;
 

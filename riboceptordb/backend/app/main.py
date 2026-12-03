@@ -58,9 +58,9 @@ def _collect_pmids(rec: Riboceptor) -> List[str]:
 
 def build_taxonomy_subtree_cte(root_taxid: int):
     """
-    Buduje rekurencyjne zapytanie CTE (WITH RECURSIVE) zwracające poddrzewo
-    taksonomiczne dla podanego ncbi_taxid (korzeń + wszyscy potomkowie).
-    Współpracuje z indeksami idx_taxonomy_parent_id oraz idx_riboceptor_taxonomy_id.
+    Build a recursive CTE (WITH RECURSIVE) returning the full taxonomy subtree
+    for the given ncbi_taxid (root plus all descendants).
+    Uses idx_taxonomy_parent_id and idx_riboceptor_taxonomy_id.
     """
     subtree = (
         select(Taxonomy.ncbi_taxid)
@@ -75,8 +75,8 @@ def build_taxonomy_subtree_cte(root_taxid: int):
 
 def build_active_taxonomy_ancestors_cte():
     """
-    Zwraca rekurencyjnie (WITH RECURSIVE) wszystkie taksony powiązane z
-    ryboceptorami oraz ich przodków w drzewie NCBI Taxonomy.
+    Recursively (WITH RECURSIVE) return all taxa linked to riboceptors
+    along with their ancestors in the NCBI Taxonomy tree.
     """
     ancestors = (
         select(Taxonomy.ncbi_taxid, Taxonomy.parent_id)
@@ -96,7 +96,7 @@ async def lifespan(app: FastAPI):
     try:
         seed_database(db)
     except Exception as exc:
-        logger.error(f"Błąd podczas inicjalizacji danych Gold Standard: {exc}")
+        logger.error(f"Error initializing Gold Standard seed data: {exc}")
     finally:
         db.close()
     yield
@@ -125,7 +125,7 @@ def health_check():
 
 @app.get("/api/filters")
 def get_available_filters(db: Session = Depends(get_db)):
-    """Zwraca dostępne wartości słownikowe do filtrów w interfejsie UI (w tym rangi nadrzędne)."""
+    """Return available dictionary values for UI filters (including parent taxonomic ranks)."""
     active_taxa = build_active_taxonomy_ancestors_cte()
     organisms = (
         db.query(Taxonomy)
@@ -159,8 +159,8 @@ def get_available_filters(db: Session = Depends(get_db)):
 @app.get("/api/taxonomy/{ncbi_taxid}/descendants", response_model=List[TaxonomyOut])
 def get_taxonomy_descendants(ncbi_taxid: int, db: Session = Depends(get_db)):
     """
-    Zwraca pełne poddrzewo taksonomiczne (korzeń + potomkowie) za pomocą
-    zapytania WITH RECURSIVE po relacji taxonomy.parent_id.
+    Return the full taxonomy subtree (root plus descendants) using a
+    WITH RECURSIVE query over taxonomy.parent_id.
     """
     tax_subtree = build_taxonomy_subtree_cte(ncbi_taxid)
     taxa = (
@@ -187,20 +187,20 @@ def get_taxonomy_descendants(ncbi_taxid: int, db: Session = Depends(get_db)):
 
 @app.get("/api/riboceptors", response_model=List[RiboceptorSummaryOut])
 def list_riboceptors(
-    q: Optional[str] = Query(None, description="Wyszukiwanie pełnotekstowe (nazwa, ligand, Rfam, PMID)"),
+    q: Optional[str] = Query(None, description="Full-text search (name, ligand, Rfam ID, PMID)"),
     ncbi_taxid: Optional[int] = Query(
-        None, description="Filtr po NCBI Taxonomy ID (rekurencyjnie obejmuje potomków)"
+        None, description="Filter by NCBI Taxonomy ID (recursively includes descendants)"
     ),
     include_descendants: bool = Query(
-        True, description="Jeśli true, filtr ncbi_taxid używa WITH RECURSIVE dla całego poddrzewa"
+        True, description="If true, ncbi_taxid filter uses WITH RECURSIVE across the entire subtree"
     ),
-    stimulus_category: Optional[StimulusCategoryEnum] = Query(None, description="Kategoria bodźca"),
-    validation_status: Optional[ValidationStatusEnum] = Query(None, description="Status walidacji"),
+    stimulus_category: Optional[StimulusCategoryEnum] = Query(None, description="Stimulus category"),
+    validation_status: Optional[ValidationStatusEnum] = Query(None, description="Validation status"),
     is_orphan: Optional[bool] = Query(
-        None, description="Filtr statusu liganda: true (orphan / nieznany ligand), false (znany ligand)"
+        None, description="Ligand status filter: true (orphan / unknown ligand), false (known ligand)"
     ),
     architecture: Optional[str] = Query(
-        None, description="Filtr architektury: 'aptazyme_overlapping', 'aptazyme_adjacent', 'riboswitch_only'"
+        None, description="Domain architecture filter: 'aptazyme_overlapping', 'aptazyme_adjacent', 'riboswitch_only'"
     ),
     db: Session = Depends(get_db),
 ):
@@ -438,10 +438,10 @@ def get_riboceptor_detail(riboceptor_id: int, db: Session = Depends(get_db)):
 
 @app.get("/api/external/preview")
 def preview_external_apis(
-    ncbi_taxid: int = Query(7955, description="Np. 7955 dla Danio rerio"),
-    pdb_id: str = Query("7ELP", description="Np. 7ELP dla struktury PDB"),
+    ncbi_taxid: int = Query(7955, description="e.g. 7955 for Danio rerio"),
+    pdb_id: str = Query("7ELP", description="e.g. 7ELP for a PDB structure"),
 ):
-    """Pobiera na żywo metadane taksonomiczne z NCBI E-utilities oraz dane strukturalne z RCSB PDB."""
+    """Fetch live taxonomy metadata from NCBI E-utilities and structural metadata from RCSB PDB."""
     tax_data = ExternalBioAPIClient.fetch_ncbi_taxonomy(
         ncbi_taxid=ncbi_taxid,
         fallback_scientific_name="Unknown taxon",

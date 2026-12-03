@@ -70,14 +70,14 @@ def get_or_create_taxonomy_via_ncbi(
 
 def seed_database(db: Session) -> None:
     """
-    Inicjalizuje bazę danych RiboceptorDB zestawem 'Gold Standard',
-    pobierając dane taksonomiczne z NCBI oraz metadane 3D z RCSB PDB.
+    Initialize RiboceptorDB with the Gold Standard dataset, fetching
+    taxonomy metadata from NCBI and 3D structure metadata from RCSB PDB.
     """
     if db.query(Riboceptor).count() > 0:
-        logger.info("Baza zawiera już dane. Pomijam inicjalny seed.")
+        logger.info("Database already contains records. Skipping initial seed.")
         return
 
-    logger.info("Rozpoczynam zasilanie bazy danymi Gold Standard i integrację z API...")
+    logger.info("Starting Gold Standard database seed and external API integration...")
 
     tax_bacteria = get_or_create_taxonomy_via_ncbi(
         db, 2, "Bacteria", "eubacteria", "superkingdom"
@@ -100,23 +100,23 @@ def seed_database(db: Session) -> None:
 
     mech_translation = RegulatoryMechanism(
         mechanism_type="Translation initiation regulation",
-        description="Modulacja dostępności miejsca wiązania rybosomu (RBS / Shine-Dalgarno).",
+        description="Modulation of ribosome binding site (RBS / Shine-Dalgarno) accessibility.",
     )
     mech_splicing = RegulatoryMechanism(
         mechanism_type="Allosteric group I self-splicing",
-        description="Ligand-zależna aktywacja samowycinania intronu odsłaniająca miejsce startu translacji.",
+        description="Ligand-dependent activation of group I intron self-splicing exposing the translation start site.",
     )
     mech_cleavage = RegulatoryMechanism(
         mechanism_type="Cis-cleavage RNA destabilization",
-        description="Samoprzecięcie nici mRNA przez domenę rybozymu prowadzące do degradacji transkryptu.",
+        description="Self-cleavage of the mRNA strand by a ribozyme domain leading to transcript degradation.",
     )
     mech_transcription = RegulatoryMechanism(
         mechanism_type="Transcription attenuation",
-        description="Utworzenie szpilki terminatora lub antyterminatora transkrypcji.",
+        description="Formation of a transcription terminator or antiterminator hairpin.",
     )
     mech_g4_signaling = RegulatoryMechanism(
         mechanism_type="Heme-dependent G4 structural switching",
-        description="Hipotetyczna modulacja aktywności peroksydazowej i sygnalizacji komórkowej w odpowiedzi na gazy.",
+        description="Putative modulation of peroxidase-like activity and cellular signaling in response to gases.",
     )
     db.add_all([mech_translation, mech_splicing, mech_cleavage, mech_transcription, mech_g4_signaling])
     db.flush()
@@ -541,4 +541,4 @@ def seed_database(db: Session) -> None:
     )
 
     db.commit()
-    logger.info("Zasilanie bazy RiboceptorDB zakończone sukcesem!")
+    logger.info("RiboceptorDB seeding completed successfully.")
