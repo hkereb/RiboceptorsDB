@@ -119,7 +119,7 @@ def seed_database(db: Session) -> None:
     )
     mech_g4_signaling = RegulatoryMechanism(
         mechanism_type="Heme-dependent G4 structural switching",
-        description="Modulacja aktywności peroksydazowej i sygnalizacji komórkowej w odpowiedzi na gazy.",
+        description="Hipotetyczna modulacja aktywności peroksydazowej i sygnalizacji komórkowej w odpowiedzi na gazy.",
     )
     db.add_all([mech_translation, mech_splicing, mech_cleavage, mech_transcription, mech_g4_signaling])
     db.flush()
@@ -128,7 +128,7 @@ def seed_database(db: Session) -> None:
         name="Cyclic di-GMP (c-di-GMP)",
         category=StimulusCategoryEnum.metabolite,
         pubchem_id="135398570",
-        chebi_id="CHEBI:48889",
+        chebi_id="CHEBI:49537",
     )
     stim_theo = Stimulus(
         name="Theophylline",
@@ -160,13 +160,7 @@ def seed_database(db: Session) -> None:
         pubchem_id="145068",
         chebi_id="CHEBI:16480",
     )
-    stim_guanidine = Stimulus(
-        name="Guanidine (Gdm+)",
-        category=StimulusCategoryEnum.ion,
-        pubchem_id="3520",
-        chebi_id="CHEBI:42820",
-    )
-    db.add_all([stim_cdigmp, stim_theo, stim_tpp, stim_temp, stim_co, stim_no, stim_guanidine])
+    db.add_all([stim_cdigmp, stim_theo, stim_tpp, stim_temp, stim_co, stim_no])
     db.flush()
 
     cof_mg = Cofactor(name="Magnesium cation (Mg2+)", chebi_id="CHEBI:18420")
@@ -230,14 +224,14 @@ def seed_database(db: Session) -> None:
         publication_year=2006,
         url="https://pubmed.ncbi.nlm.nih.gov/16728979/",
     )
-    ref_mccown_2017 = Reference(
-        pmid="28396576",
-        doi="10.1261/rna.061234.117",
-        title="Riboswitch diversity and distribution",
-        authors="McCown PJ, Corbino KA, Stav S, Sherlock ME, Breaker RR",
-        journal="RNA",
-        publication_year=2017,
-        url="https://pubmed.ncbi.nlm.nih.gov/28396576/",
+    ref_weinberg_2010 = Reference(
+        pmid="20230605",
+        doi="10.1186/gb-2010-11-3-r31",
+        title="Comparative genomics reveals 104 candidate structured RNAs from bacteria, archaea, and their metagenomes",
+        authors="Weinberg Z, Wang JX, Bogue J, Yang J, Corbino K, Moy RH, Breaker RR",
+        journal="Genome Biology",
+        publication_year=2010,
+        url="https://pubmed.ncbi.nlm.nih.gov/20230605/",
     )
     ref_li_2016 = Reference(
         pmid="26843526",
@@ -264,18 +258,29 @@ def seed_database(db: Session) -> None:
         ref_anbalagan_2024,
         ref_morita_1999,
         ref_serganov_2006,
-        ref_mccown_2017,
+        ref_weinberg_2010,
         ref_li_2016,
         ref_spradlin_2025,
     ])
     db.flush()
 
+    # 1. C. difficile 630 CD3246 (Cd1) c-di-GMP-II Allosteric Group I Ribozyme
+    # Source: GenBank AM180355.1 (c3801149-3800483, 667 nt 5' UTR upstream of CD630_32460 / CD3246)
+    cd1_full_seq = (
+        "CCUAUUUAUAGAAACUGUGAAGUAUAUCUUAAACCUGGGCACUUAAAAGAUAUAUGGAGUUAGUAGUGCA"
+        "ACCUGCUAUAAAUAUAAAUAGGAGUAACUUUUAAUUGUCAAAAAUAUAUAAAAUAAAUACAUAAAUAAGU"
+        "AAUUAAUAGAAGAUAGAUAUAAAUAUAUUUUUGAAAUGCUCCCUGCAUUCAUAACGAGUGUAGAGUGGCA"
+        "GAUAUCUGCCCAAAACUCCUUUAAUUGCUGGAAGUUCCUAAAGCUAACUAAACCACAACAUAAUCAUGAA"
+        "AUAAGGAUAAGUGUGAUAGAGUGUGCAUUUAAUAAGCACUUGAGGUUACGAAAGUAGAAAAAAUUAGUUA"
+        "GAUAGCAUAAGGUUAAAUCCUAAGUGCCUUGAAAAUGGAUAAUCAGCAGGUAAGCUUCGAAAAGAAGAAA"
+        "CUUCAACGACUAGAGAGAAAUCUCGUACCUACAAGUGUGGGGAAAUGGGGAGUACCUAAUUUAUGGUUAG"
+        "GUAAUGAUAUAGUCUGUGCUUAAUAGAAAUAUUAAGAAGUUCAUAGGAGAACUGGUUAGGAGUAACGACC"
+        "CUAAUUGAACACACUAAAGAUGUAUUAUUGAGUAAGAUUCAUAUAAUAUUUAAUAAUUUUAAUUAUAUUA"
+        "AGUGAAUACAAUAUAUGUUUUUAGUAUCAGGAGAAUU"
+    )
     rib1 = Riboceptor(
-        name="Cd1 c-di-GMP-II Allosteric Group I Ribozyme",
-        full_sequence=(
-            "GAAUUCGAAAGUGCACACCAAAGUGCACACUUCGAAUUCUAAUACGACUCACUAUAGGGA"
-            "AAUUGGGUACCGGGCCCCCUGGAGAAUCCUUGGAAACAAUGGAAUUGCACUAAUCCCG"
-        ),
+        name="C. difficile 630 CD3246 c-di-GMP-II Allosteric Group I Ribozyme",
+        full_sequence=cd1_full_seq,
         genomic_context=GenomicContextEnum.utr_5,
         validation_status=ValidationStatusEnum.experimentally_verified,
         taxonomy_id=tax_cdiff.ncbi_taxid,
@@ -283,25 +288,27 @@ def seed_database(db: Session) -> None:
     db.add(rib1)
     db.flush()
 
+    # Rfam RF01786 seed region AM180355.1/3801149-3801064 (nt 1..86)
     m1 = StructuralMotif(
         riboceptor_id=rib1.id,
-        name="c-di-GMP-II Aptamer Domain",
+        name="c-di-GMP-II Aptamer Domain (CD3246)",
         rfam_id="RF01786",
-        sequence_fasta="GAAUUCGAAAGUGCACACCAAAGUGCACACUUCGAAUUC",
-        dot_bracket="((((((....((((((....)))))).......))))))",
+        sequence_fasta=cd1_full_seq[0:86],
+        dot_bracket=None,
         start_coord=1,
-        end_coord=39,
+        end_coord=86,
     )
+    # GenBank AM180355.1 annotated group I intron core c3800825-3800718 (nt 325..432)
     rz1 = Ribozyme(
         riboceptor_id=rib1.id,
-        name="Group I Self-Splicing Intron Core",
+        name="Group I Self-Splicing Intron Core (CD3246)",
         class_="Group I Intron",
         rfam_id="RF00028",
         catalytic_activity="allosteric self-splicing",
-        sequence_fasta="UGGGUACCGGGCCCCCUGGAGAAUCCUUGGAAACAAUGGAAUUGCACUAAUCCCG",
-        dot_bracket="((((....((((((....))))))....((((....))))...........))))",
-        start_coord=45,
-        end_coord=99,
+        sequence_fasta=cd1_full_seq[324:432],
+        dot_bracket=None,
+        start_coord=325,
+        end_coord=432,
     )
     db.add_all([m1, rz1])
     db.flush()
@@ -338,7 +345,7 @@ def seed_database(db: Session) -> None:
             source_type=SourceTypeEnum.experimental_literature,
             source_name="PubMed",
             external_accession="PMID:20705859",
-            notes="In-line probing Kd ~0.2 nM (~200 pM); half-maximal allosteric self-splicing activation ~30 nM c-di-GMP.",
+            notes="C. difficile 630 CD3246 5' UTR (GenBank AM180355.1:c3801149-3800483). In-line probing Kd ~0.2 nM (~200 pM); half-maximal allosteric self-splicing activation ~30 nM c-di-GMP.",
         ),
         EvidenceSource(
             riboceptor_id=rib1.id,
@@ -347,21 +354,11 @@ def seed_database(db: Session) -> None:
             source_type=SourceTypeEnum.curated_database,
             source_name="Rfam",
             external_accession="RF01786",
-            notes="c-di-GMP-II riboswitch covariance model family.",
+            notes="c-di-GMP-II riboswitch covariance model family (seed region AM180355.1/3801149-3801064).",
         ),
     ])
 
-    pdb_3q3z = ExternalBioAPIClient.fetch_rcsb_pdb_metadata("3Q3Z", 2.50, "X-RAY DIFFRACTION")
-    db.add(
-        Structure3D(
-            motif_id=m1.id,
-            pdb_id=pdb_3q3z["pdb_id"],
-            resolution=pdb_3q3z["resolution"],
-            method=pdb_3q3z["method"],
-            conformation_state=ConformationStateEnum.holo,
-        )
-    )
-
+    # 2. Synthetic Theophylline-Activated Hammerhead Aptazyme (Theo-HHR)
     rib2 = Riboceptor(
         name="Synthetic Theophylline-Activated Hammerhead Aptazyme (Theo-HHR)",
         full_sequence=(
@@ -442,11 +439,12 @@ def seed_database(db: Session) -> None:
         ),
     ])
 
+    # 3. Human Telomeric TERRA Heme-G4 (Putative Gas-Sensing Riboceptor)
     rib3 = Riboceptor(
-        name="Human Telomeric TERRA Heme-G4 Gas-Sensing Riboceptor",
+        name="Human Telomeric TERRA Heme-G4 (Putative Gas-Sensing Riboceptor)",
         full_sequence="UUAGGGUUAGGGUUAGGGUUAGGGUUAGGGUUAGGG",
-        genomic_context=GenomicContextEnum.intergenic,
-        validation_status=ValidationStatusEnum.experimentally_verified,
+        genomic_context=GenomicContextEnum.telomeric,
+        validation_status=ValidationStatusEnum.literature_hypothesis,
         taxonomy_id=tax_human.ncbi_taxid,
     )
     db.add(rib3)
@@ -457,7 +455,7 @@ def seed_database(db: Session) -> None:
         name="Parallel RNA G-Quadruplex (G4) Heme Pocket",
         rfam_id=None,
         sequence_fasta="UUAGGGUUAGGGUUAGGGUUAGGG",
-        dot_bracket="..(((...(((...)))...))).",
+        dot_bracket=None,
         start_coord=1,
         end_coord=24,
     )
@@ -491,13 +489,21 @@ def seed_database(db: Session) -> None:
             source_type=SourceTypeEnum.literature_hypothesis,
             source_name="PubMed",
             external_accession="PMID:39016047",
-            notes="Heme binding by TERRA RNA G4 is experimentally observed, while CO/NO gas-sensing riboceptor function remains putative.",
+            notes="Heme binding by TERRA RNA G4 is experimentally observed in vitro, while CO/NO gas-sensing riboceptor function remains a literature hypothesis.",
         ),
     ])
 
+    # 4. E. coli K-12 rpoH 5' CDS RNA Thermometer
+    # Source: NCBI RefSeq NC_000913.3:c3600783-3600535 (rpoH / b3461 nt +1..+249)
+    rpoh_seq = (
+        "AUGACUGACAAAAUGCAAAGUUUAGCUUUAGCCCCAGUUGGCAACCUGGAUUCCUACAUCCGGGCAGCUA"
+        "ACGCGUGGCCGAUGUUGUCGGCUGACGAGGAGCGGGCGCUGGCUGAAAAGCUGCAUUACCAUGGCGAUCU"
+        "GGAAGCAGCUAAAACGCUGAUCCUGUCUCACCUGCGGUUUGUUGUUCAUAUUGCUCGUAAUUAUGCGGGC"
+        "UAUGGCCUGCCACAGGCGGAUUUGAUUCAGGAAGGUAAC"
+    )
     rib4 = Riboceptor(
         name="E. coli rpoH 5' CDS RNA Thermometer",
-        full_sequence="AUGAAACCCAAAUCUUCUUGAUGACUGGGUAAUAAUAGGAUUCUUCGGAAUCCUAUUGAU",
+        full_sequence=rpoh_seq,
         genomic_context=GenomicContextEnum.cds,
         validation_status=ValidationStatusEnum.experimentally_verified,
         taxonomy_id=tax_ecoli.ncbi_taxid,
@@ -507,12 +513,12 @@ def seed_database(db: Session) -> None:
 
     m4 = StructuralMotif(
         riboceptor_id=rib4.id,
-        name="rpoH Thermosensor Hairpin (Segment III/IV)",
-        rfam_id="RF02527",
-        sequence_fasta="UGACUGGGUAAUAAUAGGAUUCUUCGGAAUCCUAUUGAU",
-        dot_bracket="((((((((........((((((....)))))))))))))",
-        start_coord=22,
-        end_coord=60,
+        name="rpoH 5' CDS Thermosensor Domain (Regions A & B)",
+        rfam_id=None,
+        sequence_fasta=rpoh_seq,
+        dot_bracket=None,
+        start_coord=1,
+        end_coord=len(rpoh_seq),
     )
     db.add(m4)
     db.flush()
@@ -534,25 +540,20 @@ def seed_database(db: Session) -> None:
             source_type=SourceTypeEnum.experimental_literature,
             source_name="PubMed",
             external_accession="PMID:10090722",
-            notes="Secondary structure within the 5' coding sequence (CDS) melts upon heat shock shift from 30°C to 42°C.",
-        ),
-        EvidenceSource(
-            riboceptor_id=rib4.id,
-            motif_id=m4.id,
-            reference_id=None,
-            source_type=SourceTypeEnum.curated_database,
-            source_name="Rfam",
-            external_accession="RF02527",
-            notes="rpoH RNA thermometer family.",
+            notes="E. coli K-12 MG1655 rpoH CDS nt +1..+249 (NC_000913.3:c3600783-3600535). Secondary structure involving Regions A and B melts upon heat shock shift from 30°C to 42°C.",
         ),
     ])
 
+    # 5. E. coli K-12 thiM TPP Riboswitch
+    # Source: NCBI RefSeq NC_000913.3:c2185448-2185299 (150 nt 5' UTR through AUG start codon)
+    thim_full_seq = (
+        "CGAUUUAUCAUCGCAACCAAACGACUCGGGGUGCCCUUCUGCGUGAAGGCUGAGAAAUACCCGUAUCACC"
+        "UGAUCUGGAUAAUGCCAGCGUAGGGAAGUCACGGACCACCAGGUCAUUGCUUCUUCACGUUAUGGCAGGA"
+        "GCAAACUAUG"
+    )
     rib5 = Riboceptor(
-        name="E. coli thiC TPP Riboswitch",
-        full_sequence=(
-            "AUUCUCCGUGAACUCUGAGGAACCGUAAAGGUUCCUCUGAGGGAAUCCUUCGGGAUUCCC"
-            "UGAACCCAAUAAAGGAGAUUAAUG"
-        ),
+        name="E. coli thiM TPP Riboswitch",
+        full_sequence=thim_full_seq,
         genomic_context=GenomicContextEnum.utr_5,
         validation_status=ValidationStatusEnum.experimentally_verified,
         taxonomy_id=tax_ecoli.ncbi_taxid,
@@ -560,14 +561,15 @@ def seed_database(db: Session) -> None:
     db.add(rib5)
     db.flush()
 
+    # Exact E. coli thiM THI-box aptamer (nt 23..100, 78 nt; crystallized in PDB 2GDI with flanking P1 clamp)
     m5 = StructuralMotif(
         riboceptor_id=rib5.id,
-        name="THI-box TPP Aptamer Domain",
+        name="THI-box TPP Aptamer Domain (thiM)",
         rfam_id="RF00059",
-        sequence_fasta="UGAGGAACCGUAAAGGUUCCUCUGAGGGAAUCCUUCGGGAUUCCCUGAACCC",
-        dot_bracket="((((((...((((....))))...((((((....))))))......))))))",
-        start_coord=16,
-        end_coord=67,
+        sequence_fasta=thim_full_seq[22:100],
+        dot_bracket=None,
+        start_coord=23,
+        end_coord=100,
     )
     db.add(m5)
     db.flush()
@@ -593,7 +595,6 @@ def seed_database(db: Session) -> None:
         ),
         MotifCofactorNeeds(motif_id=m5.id, cofactor_id=cof_mg.id, concentration="5 mM"),
         RiboceptorMechanismTriggers(riboceptor_id=rib5.id, mechanism_id=mech_translation.id),
-        RiboceptorMechanismTriggers(riboceptor_id=rib5.id, mechanism_id=mech_transcription.id),
         EvidenceSource(
             riboceptor_id=rib5.id,
             motif_id=m5.id,
@@ -601,7 +602,7 @@ def seed_database(db: Session) -> None:
             source_type=SourceTypeEnum.experimental_literature,
             source_name="PubMed",
             external_accession="PMID:16728979",
-            notes="Crystal structure (PDB: 2GDI) and ligand recognition mechanism of the E. coli TPP riboswitch.",
+            notes="E. coli K-12 thiM 5' UTR (NC_000913.3:c2185448-2185299). Crystal structure (PDB: 2GDI) and ligand recognition mechanism of the E. coli thiM TPP riboswitch.",
         ),
         EvidenceSource(
             riboceptor_id=rib5.id,
@@ -614,58 +615,68 @@ def seed_database(db: Session) -> None:
         ),
     ])
 
+    # 6. C. difficile 630 pan Motif Orphan Riboswitch Candidate (RF01749)
+    # Source: GenBank AM180355.1:c1753030-1752881 (150 nt 5' UTR upstream of CD630_15140)
+    pan_full_seq = (
+        "AAAAUGGUAAGAUAUUUAUGGAUGGUAUCUUGUUAUAAGAACUAUACUUUAAAUGUUUUUAAUUAUUUUG"
+        "UCUUAUGUAACUCAUAUCCUCAGGAAUGAGAUUAGAAAUUAAGAUGUUGUAUCACAAAGUGGAGGUGAUA"
+        "CUAUUAAAAU"
+    )
     rib6 = Riboceptor(
-        name="B. subtilis ykkC-yxkD Subtype 2e Orphan Riboswitch Candidate",
-        full_sequence="AAAGGGAAUCCCGUUGAUCUGGCUGGCUAAAGCCAGAUCAACGGGAUUCCCUUUUUUUAU",
+        name="C. difficile 630 pan Motif Orphan Riboswitch Candidate",
+        full_sequence=pan_full_seq,
         genomic_context=GenomicContextEnum.utr_5,
         validation_status=ValidationStatusEnum.computationally_predicted,
         is_orphan=True,
-        taxonomy_id=tax_bsub.ncbi_taxid,
+        taxonomy_id=tax_cdiff.ncbi_taxid,
         prediction_metadata={
-            "method": "covariance_model_search",
-            "tool": "Infernal cmscan",
-            "tool_version": "1.1.5",
-            "rfam_model": "RF00442",
-            "bit_score": 48.2,
-            "e_value": 1.4e-12,
-            "confidence": "putative",
+            "method": "comparative_genomics_covariance_model",
+            "tool": "CMfinder / Infernal cmsearch",
+            "rfam_model": "RF01749",
+            "rfam_release": "15.1",
+            "gathering_cutoff_bits": 36.2,
+            "genomic_locus": "AM180355.1:c1753012-1752923 (upstream of CD630_15140)",
+            "confidence": "putative_orphan",
         },
     )
     db.add(rib6)
     db.flush()
 
+    # Exact Rfam RF01749 seed region AM180355.1/1753012-1752923 (nt 19..108, 90 nt)
     m6 = StructuralMotif(
         riboceptor_id=rib6.id,
-        name="Putative ykkC Variant Sensor Pocket",
-        rfam_id="RF00442",
-        sequence_fasta="GGGAAUCCCGUUGAUCUGGCUGGCUAAAGCCAGAUCAACGGGAUUCCC",
-        dot_bracket="((((((....(((((((((((....)))))))))))......))))))",
-        start_coord=4,
-        end_coord=51,
+        name="pan Motif Candidate Cis-Regulatory Domain",
+        rfam_id="RF01749",
+        sequence_fasta=pan_full_seq[18:108],
+        dot_bracket=None,
+        start_coord=19,
+        end_coord=108,
     )
     db.add(m6)
     db.flush()
 
     db.add_all([
-        MotifStimulusSenses(
+        EvidenceSource(
+            riboceptor_id=rib6.id,
             motif_id=m6.id,
-            stimulus_id=stim_guanidine.id,
-            kd_value=None,
-            kd_unit=None,
-            activation_threshold="Unverified in vitro (In silico covariance prediction)",
-            evidence_level=EvidenceLevelEnum.putative,
+            reference_id=ref_weinberg_2010.id,
+            source_type=SourceTypeEnum.computational_prediction,
+            source_name="PubMed",
+            external_accession="PMID:20230605",
+            notes="Conserved bacterial pan motif discovered via comparative genomics upstream of pantothenate-related genes (CD630_15140 in C. difficile 630); cognate ligand remains unidentified.",
         ),
         EvidenceSource(
             riboceptor_id=rib6.id,
             motif_id=m6.id,
-            reference_id=ref_mccown_2017.id,
-            source_type=SourceTypeEnum.computational_prediction,
-            source_name="Infernal cmscan",
-            external_accession="RF00442",
-            notes="Variant ykkC subtype 2 orphan candidate identified via comparative genomics / covariance model search.",
+            reference_id=None,
+            source_type=SourceTypeEnum.curated_database,
+            source_name="Rfam",
+            external_accession="RF01749",
+            notes="pan motif family (seed sequence AM180355.1/1753012-1752923).",
         ),
     ])
 
+    # 7. B. subtilis yjdF Orphan Riboswitch
     yjdf_seq = "GGAUGAAAAAACACGAUUCGGUUGGUAGUCCGGAUGCCGAAAGGUCAGUAACCUUCCACGAAAGUGGAUGUCCAUCAUCCA"
     rib7 = Riboceptor(
         name="B. subtilis yjdF Orphan Riboswitch",

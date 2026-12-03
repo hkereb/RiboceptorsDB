@@ -1,6 +1,7 @@
 CREATE TYPE "validation_status_enum" AS ENUM (
   'experimentally_verified',
-  'computationally_predicted'
+  'computationally_predicted',
+  'literature_hypothesis'
 );
 
 CREATE TYPE "genomic_context_enum" AS ENUM (
@@ -9,6 +10,7 @@ CREATE TYPE "genomic_context_enum" AS ENUM (
   'cds',
   'intron',
   'intergenic',
+  'telomeric',
   'synthetic_construct',
   'unknown'
 );
@@ -262,9 +264,9 @@ COMMENT ON COLUMN "riboceptor"."name" IS 'Zwyczajowa nazwa ryboceptora (np. thiC
 
 COMMENT ON COLUMN "riboceptor"."full_sequence" IS 'Pełna sekwencja nukleotydowa całego transkryptu (5'' -> 3'')';
 
-COMMENT ON COLUMN "riboceptor"."genomic_context" IS 'Lokalizacja w genomie (np. 5'' UTR)';
+COMMENT ON COLUMN "riboceptor"."genomic_context" IS 'Lokalizacja w genomie (np. utr_5, cds, telomeric, synthetic_construct)';
 
-COMMENT ON COLUMN "riboceptor"."validation_status" IS 'Status weryfikacji eksperymentalnej lub obliczeniowej (experimentally_verified / computationally_predicted)';
+COMMENT ON COLUMN "riboceptor"."validation_status" IS 'Status weryfikacji eksperymentalnej, obliczeniowej lub hipotezy literaturowej (experimentally_verified / computationally_predicted / literature_hypothesis)';
 
 COMMENT ON COLUMN "riboceptor"."is_orphan" IS 'Czy ryboceptor ma nieznany ligand fizjologiczny (orphan riboswitch), niezależnie od statusu walidacji';
 

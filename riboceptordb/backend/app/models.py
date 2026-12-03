@@ -24,6 +24,7 @@ from app.database import Base
 class ValidationStatusEnum(str, enum.Enum):
     experimentally_verified = "experimentally_verified"
     computationally_predicted = "computationally_predicted"
+    literature_hypothesis = "literature_hypothesis"
 
 
 class GenomicContextEnum(str, enum.Enum):
@@ -32,6 +33,7 @@ class GenomicContextEnum(str, enum.Enum):
     cds = "cds"
     intron = "intron"
     intergenic = "intergenic"
+    telomeric = "telomeric"
     synthetic_construct = "synthetic_construct"
     unknown = "unknown"
 
