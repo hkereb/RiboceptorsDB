@@ -31,6 +31,8 @@
     .filter-item label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 3px; }
     .filter-item input, .filter-item select { padding: 4px 6px; font-size: 13px; }
     button { padding: 4px 10px; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .seq-controls { margin-top: 6px; }
     .muted { color: #666; font-size: 12px; }
     .box { border: 1px solid #ccc; padding: 10px; margin-bottom: 12px; }
   </style>
@@ -207,8 +209,33 @@
             </td>
           </tr>
           <tr>
-            <th>Full Sequence (5' &rarr; 3')</th>
-            <td colspan="3" class="mono" x-text="selected.full_sequence"></td>
+            <th>
+              Full Sequence (5' &rarr; 3')
+              <div class="seq-controls">
+                <form
+                  method="POST"
+                  action="https://blast.ncbi.nlm.nih.gov/Blast.cgi"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  @submit="prepareBlastSubmit($event, selected)"
+                >
+                  <input type="hidden" name="PROGRAM" value="blastn" />
+                  <input type="hidden" name="PAGE_TYPE" value="BlastSearch" />
+                  <input type="hidden" name="LINK_LOC" value="blasthome" />
+                  <textarea name="QUERY" hidden x-text="buildBlastQuery(selected)"></textarea>
+                  <button
+                    type="submit"
+                    :disabled="!sanitizeSequence(selected.full_sequence)"
+                    title="Open NCBI Nucleotide BLAST (blastn) pre-filled with this sequence"
+                  >
+                    BLAST the sequence
+                  </button>
+                </form>
+              </div>
+            </th>
+            <td colspan="3" class="mono">
+              <span :class="selected.full_sequence ? '' : 'muted'" x-text="selected.full_sequence || 'N/A'"></span>
+            </td>
           </tr>
           <template x-if="selected.prediction_metadata">
             <tr>
@@ -525,6 +552,40 @@
         resetFilters() {
           this.filters = { q: '', ncbi_taxid: '', stimulus_category: '', architecture: '', validation_status: '', is_orphan: '' };
           this.fetchRecords();
+        },
+
+        sanitizeSequence(rawSequence) {
+          if (!rawSequence || typeof rawSequence !== 'string') return '';
+          return rawSequence
+            .split(/\r?\n/)
+            .filter((line) => !line.trim().startsWith('>'))
+            .join('')
+            .replace(/[^ACGTURYSWKMBDHVN]/gi, '')
+            .toUpperCase();
+        },
+
+        buildBlastQuery(record) {
+          if (!record) return '';
+          const seq = this.sanitizeSequence(record.full_sequence);
+          if (!seq) return '';
+          const header = [record.canonical_id, record.name]
+            .filter(Boolean)
+            .join(' ')
+            .replace(/[\r\n]+/g, ' ')
+            .trim();
+          return header ? `>${header}\n${seq}` : seq;
+        },
+
+        prepareBlastSubmit(event, record) {
+          const query = this.buildBlastQuery(record);
+          if (!query) {
+            event.preventDefault();
+            return;
+          }
+          const queryField = event.currentTarget.elements.namedItem('QUERY');
+          if (queryField) {
+            queryField.value = query;
+          }
         }
       };
     }
