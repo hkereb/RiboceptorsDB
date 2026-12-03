@@ -6,7 +6,6 @@ from app.models import (
     EvidenceLevelEnum,
     GenomicContextEnum,
     InteractionTypeEnum,
-    SourceTypeEnum,
     StimulusCategoryEnum,
     ValidationStatusEnum,
 )
@@ -28,6 +27,7 @@ class Structure3DOut(BaseModel):
     resolution: Optional[float] = None
     method: str
     conformation_state: Optional[ConformationStateEnum] = None
+    pmid: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -42,6 +42,7 @@ class StimulusSenseOut(BaseModel):
     kd_unit: Optional[str] = None
     activation_threshold: Optional[str] = None
     evidence_level: EvidenceLevelEnum
+    pmid: Optional[str] = None
 
 
 class CofactorNeedOut(BaseModel):
@@ -99,31 +100,6 @@ class MechanismOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class ReferenceOut(BaseModel):
-    id: int
-    pmid: Optional[str] = None
-    doi: Optional[str] = None
-    title: str
-    authors: Optional[str] = None
-    journal: Optional[str] = None
-    publication_year: Optional[int] = None
-    url: Optional[str] = None
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-class EvidenceSourceOut(BaseModel):
-    id: int
-    motif_id: Optional[int] = None
-    source_type: SourceTypeEnum
-    source_name: str
-    external_accession: Optional[str] = None
-    notes: Optional[str] = None
-    reference: Optional[ReferenceOut] = None
-
-    model_config = ConfigDict(from_attributes=True)
-
-
 class RiboceptorSummaryOut(BaseModel):
     id: int
     name: str
@@ -139,6 +115,7 @@ class RiboceptorSummaryOut(BaseModel):
     aptazyme_interaction: Optional[InteractionTypeEnum] = None
     motifs_count: int
     ribozymes_count: int
+    pmid: Optional[str] = None
     pmids: List[str] = []
 
     @computed_field
@@ -154,6 +131,7 @@ class RiboceptorDetailOut(BaseModel):
     genomic_context: GenomicContextEnum
     validation_status: ValidationStatusEnum
     is_orphan: bool = False
+    pmid: Optional[str] = None
     prediction_metadata: Optional[Dict[str, Any]] = None
     created_at: Optional[datetime] = None
     taxonomy: TaxonomyOut
@@ -161,7 +139,6 @@ class RiboceptorDetailOut(BaseModel):
     ribozymes: List[RibozymeOut]
     intersections: List[IntersectionOut]
     mechanisms: List[MechanismOut]
-    evidence_sources: List[EvidenceSourceOut] = []
     pmids: List[str] = []
 
     @computed_field

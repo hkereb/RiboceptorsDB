@@ -4,17 +4,14 @@ from app.models import (
     Cofactor,
     ConformationStateEnum,
     EvidenceLevelEnum,
-    EvidenceSource,
     GenomicContextEnum,
     MotifCofactorNeeds,
     MotifRibozymeIntersection,
     MotifStimulusSenses,
-    Reference,
     RegulatoryMechanism,
     Riboceptor,
     RiboceptorMechanismTriggers,
     Ribozyme,
-    SourceTypeEnum,
     Stimulus,
     StimulusCategoryEnum,
     StructuralMotif,
@@ -170,100 +167,6 @@ def seed_database(db: Session) -> None:
     db.add_all([cof_mg, cof_k, cof_heme, cof_gtp])
     db.flush()
 
-    ref_lee_2010 = Reference(
-        pmid="20705859",
-        doi="10.1126/science.1190713",
-        title="An allosteric self-splicing ribozyme triggered by a bacterial second messenger",
-        authors="Lee ER, Baker JL, Weinberg Z, Sudarsan N, Breaker RR",
-        journal="Science",
-        publication_year=2010,
-        url="https://pubmed.ncbi.nlm.nih.gov/20705859/",
-    )
-    ref_wieland_2008 = Reference(
-        pmid="18270990",
-        doi="10.1002/anie.200703700",
-        title="Improved aptazyme design and in vivo screening enable riboswitching in bacteria",
-        authors="Wieland M, Hartig JS",
-        journal="Angewandte Chemie International Edition",
-        publication_year=2008,
-        url="https://pubmed.ncbi.nlm.nih.gov/18270990/",
-    )
-    ref_jenison_1994 = Reference(
-        pmid="7510417",
-        doi="10.1126/science.7510417",
-        title="High-resolution molecular discrimination by RNA",
-        authors="Jenison RD, Gill SC, Pardi A, Polisky B",
-        journal="Science",
-        publication_year=1994,
-        url="https://pubmed.ncbi.nlm.nih.gov/7510417/",
-    )
-    ref_anbalagan_2024 = Reference(
-        pmid="39016047",
-        doi="10.1080/15476286.2024.2379607",
-        title="Gas-sensing riboceptors",
-        authors="Anbalagan S",
-        journal="RNA Biology",
-        publication_year=2024,
-        url="https://pubmed.ncbi.nlm.nih.gov/39016047/",
-    )
-    ref_morita_1999 = Reference(
-        pmid="10090722",
-        doi="10.1101/gad.13.6.655",
-        title="Translational induction of heat shock transcription factor sigma32: evidence for a built-in RNA thermosensor",
-        authors="Morita MT, Tanaka Y, Kodama TS, Kyogoku Y, Yanagi H, Yura T",
-        journal="Genes & Development",
-        publication_year=1999,
-        url="https://pubmed.ncbi.nlm.nih.gov/10090722/",
-    )
-    ref_serganov_2006 = Reference(
-        pmid="16728979",
-        doi="10.1038/nature04740",
-        title="Structural basis for gene regulation by a thiamine pyrophosphate-sensing riboswitch",
-        authors="Serganov A, Polonskaia A, Phan AT, Breaker RR, Patel DJ",
-        journal="Nature",
-        publication_year=2006,
-        url="https://pubmed.ncbi.nlm.nih.gov/16728979/",
-    )
-    ref_weinberg_2010 = Reference(
-        pmid="20230605",
-        doi="10.1186/gb-2010-11-3-r31",
-        title="Comparative genomics reveals 104 candidate structured RNAs from bacteria, archaea, and their metagenomes",
-        authors="Weinberg Z, Wang JX, Bogue J, Yang J, Corbino K, Moy RH, Breaker RR",
-        journal="Genome Biology",
-        publication_year=2010,
-        url="https://pubmed.ncbi.nlm.nih.gov/20230605/",
-    )
-    ref_li_2016 = Reference(
-        pmid="26843526",
-        doi="10.1261/rna.054890.115",
-        title="The yjdF riboswitch candidate regulates gene expression by binding diverse azaaromatic compounds",
-        authors="Li S, Hwang XY, Stav S, Breaker RR",
-        journal="RNA",
-        publication_year=2016,
-        url="https://pubmed.ncbi.nlm.nih.gov/26843526/",
-    )
-    ref_spradlin_2025 = Reference(
-        pmid="41277687",
-        doi="10.1093/nar/gkaf1278",
-        title="Structural and functional clues challenge the hypothesis that the yjdF riboswitch is natively regulated through broad recognition of azaaromatic compounds",
-        authors="Spradlin SF, Dickerson KA, Batey RT",
-        journal="Nucleic Acids Research",
-        publication_year=2025,
-        url="https://pubmed.ncbi.nlm.nih.gov/41277687/",
-    )
-    db.add_all([
-        ref_lee_2010,
-        ref_wieland_2008,
-        ref_jenison_1994,
-        ref_anbalagan_2024,
-        ref_morita_1999,
-        ref_serganov_2006,
-        ref_weinberg_2010,
-        ref_li_2016,
-        ref_spradlin_2025,
-    ])
-    db.flush()
-
     # 1. C. difficile 630 CD3246 (Cd1) c-di-GMP-II Allosteric Group I Ribozyme
     # Source: GenBank AM180355.1 (c3801149-3800483, 667 nt 5' UTR upstream of CD630_32460 / CD3246)
     cd1_full_seq = (
@@ -284,6 +187,7 @@ def seed_database(db: Session) -> None:
         genomic_context=GenomicContextEnum.utr_5,
         validation_status=ValidationStatusEnum.experimentally_verified,
         taxonomy_id=tax_cdiff.ncbi_taxid,
+        pmid="20705859",
     )
     db.add(rib1)
     db.flush()
@@ -332,30 +236,13 @@ def seed_database(db: Session) -> None:
             kd_unit="nM",
             activation_threshold="30 nM c-di-GMP",
             evidence_level=EvidenceLevelEnum.confirmed,
+            pmid="20705859",
         )
     )
     db.add_all([
         MotifCofactorNeeds(motif_id=m1.id, cofactor_id=cof_mg.id, concentration="2 mM"),
         MotifCofactorNeeds(motif_id=m1.id, cofactor_id=cof_gtp.id, concentration="100 uM (exogenous guanosine)"),
         RiboceptorMechanismTriggers(riboceptor_id=rib1.id, mechanism_id=mech_splicing.id),
-        EvidenceSource(
-            riboceptor_id=rib1.id,
-            motif_id=m1.id,
-            reference_id=ref_lee_2010.id,
-            source_type=SourceTypeEnum.experimental_literature,
-            source_name="PubMed",
-            external_accession="PMID:20705859",
-            notes="C. difficile 630 CD3246 5' UTR (GenBank AM180355.1:c3801149-3800483). In-line probing Kd ~0.2 nM (~200 pM); half-maximal allosteric self-splicing activation ~30 nM c-di-GMP.",
-        ),
-        EvidenceSource(
-            riboceptor_id=rib1.id,
-            motif_id=m1.id,
-            reference_id=None,
-            source_type=SourceTypeEnum.curated_database,
-            source_name="Rfam",
-            external_accession="RF01786",
-            notes="c-di-GMP-II riboswitch covariance model family (seed region AM180355.1/3801149-3801064).",
-        ),
     ])
 
     # 2. Synthetic Theophylline-Activated Hammerhead Aptazyme (Theo-HHR)
@@ -368,6 +255,7 @@ def seed_database(db: Session) -> None:
         genomic_context=GenomicContextEnum.synthetic_construct,
         validation_status=ValidationStatusEnum.experimentally_verified,
         taxonomy_id=tax_synth.ncbi_taxid,
+        pmid="18270990",
     )
     db.add(rib2)
     db.flush()
@@ -414,29 +302,12 @@ def seed_database(db: Session) -> None:
             kd_unit="nM",
             activation_threshold="1 mM Theophylline",
             evidence_level=EvidenceLevelEnum.confirmed,
+            pmid="7510417",
         )
     )
     db.add_all([
         MotifCofactorNeeds(motif_id=m2.id, cofactor_id=cof_mg.id, concentration="1 mM"),
         RiboceptorMechanismTriggers(riboceptor_id=rib2.id, mechanism_id=mech_cleavage.id),
-        EvidenceSource(
-            riboceptor_id=rib2.id,
-            motif_id=m2.id,
-            reference_id=ref_wieland_2008.id,
-            source_type=SourceTypeEnum.experimental_literature,
-            source_name="PubMed",
-            external_accession="PMID:18270990",
-            notes="Synthetic theophylline-dependent S. mansoni hammerhead aptazyme construct.",
-        ),
-        EvidenceSource(
-            riboceptor_id=rib2.id,
-            motif_id=m2.id,
-            reference_id=ref_jenison_1994.id,
-            source_type=SourceTypeEnum.experimental_literature,
-            source_name="PubMed",
-            external_accession="PMID:7510417",
-            notes="Original SELEX isolation and Kd (~320 nM) of the TCT8-4 theophylline aptamer.",
-        ),
     ])
 
     # 3. Human Telomeric TERRA Heme-G4 (Putative Gas-Sensing Riboceptor)
@@ -446,6 +317,7 @@ def seed_database(db: Session) -> None:
         genomic_context=GenomicContextEnum.telomeric,
         validation_status=ValidationStatusEnum.literature_hypothesis,
         taxonomy_id=tax_human.ncbi_taxid,
+        pmid="39016047",
     )
     db.add(rib3)
     db.flush()
@@ -470,6 +342,7 @@ def seed_database(db: Session) -> None:
             kd_unit=None,
             activation_threshold="Putative: CO coordination to Fe(II)-heme (proposed hypothesis, unvalidated in vivo)",
             evidence_level=EvidenceLevelEnum.putative,
+            pmid="39016047",
         ),
         MotifStimulusSenses(
             motif_id=m3.id,
@@ -478,19 +351,11 @@ def seed_database(db: Session) -> None:
             kd_unit=None,
             activation_threshold="Putative: NO coordination to heme-G4 complex (proposed hypothesis, unvalidated in vivo)",
             evidence_level=EvidenceLevelEnum.putative,
+            pmid="39016047",
         ),
         MotifCofactorNeeds(motif_id=m3.id, cofactor_id=cof_heme.id, concentration="1:1 stoichiometric"),
         MotifCofactorNeeds(motif_id=m3.id, cofactor_id=cof_k.id, concentration="100 mM K+ (G-quartet stabilization)"),
         RiboceptorMechanismTriggers(riboceptor_id=rib3.id, mechanism_id=mech_g4_signaling.id),
-        EvidenceSource(
-            riboceptor_id=rib3.id,
-            motif_id=m3.id,
-            reference_id=ref_anbalagan_2024.id,
-            source_type=SourceTypeEnum.literature_hypothesis,
-            source_name="PubMed",
-            external_accession="PMID:39016047",
-            notes="Heme binding by TERRA RNA G4 is experimentally observed in vitro, while CO/NO gas-sensing riboceptor function remains a literature hypothesis.",
-        ),
     ])
 
     # 4. E. coli K-12 rpoH 5' CDS RNA Thermometer
@@ -507,6 +372,7 @@ def seed_database(db: Session) -> None:
         genomic_context=GenomicContextEnum.cds,
         validation_status=ValidationStatusEnum.experimentally_verified,
         taxonomy_id=tax_ecoli.ncbi_taxid,
+        pmid="10090722",
     )
     db.add(rib4)
     db.flush()
@@ -531,17 +397,9 @@ def seed_database(db: Session) -> None:
             kd_unit=None,
             activation_threshold="30°C -> 42°C (Heat shock response)",
             evidence_level=EvidenceLevelEnum.confirmed,
+            pmid="10090722",
         ),
         RiboceptorMechanismTriggers(riboceptor_id=rib4.id, mechanism_id=mech_translation.id),
-        EvidenceSource(
-            riboceptor_id=rib4.id,
-            motif_id=m4.id,
-            reference_id=ref_morita_1999.id,
-            source_type=SourceTypeEnum.experimental_literature,
-            source_name="PubMed",
-            external_accession="PMID:10090722",
-            notes="E. coli K-12 MG1655 rpoH CDS nt +1..+249 (NC_000913.3:c3600783-3600535). Secondary structure involving Regions A and B melts upon heat shock shift from 30°C to 42°C.",
-        ),
     ])
 
     # 5. E. coli K-12 thiM TPP Riboswitch
@@ -557,6 +415,7 @@ def seed_database(db: Session) -> None:
         genomic_context=GenomicContextEnum.utr_5,
         validation_status=ValidationStatusEnum.experimentally_verified,
         taxonomy_id=tax_ecoli.ncbi_taxid,
+        pmid="16728979",
     )
     db.add(rib5)
     db.flush()
@@ -582,6 +441,7 @@ def seed_database(db: Session) -> None:
             resolution=pdb_2gdi["resolution"],
             method=pdb_2gdi["method"],
             conformation_state=ConformationStateEnum.holo,
+            pmid="16728979",
         )
     )
     db.add_all([
@@ -592,27 +452,10 @@ def seed_database(db: Session) -> None:
             kd_unit="nM",
             activation_threshold="100 nM intracellular TPP",
             evidence_level=EvidenceLevelEnum.confirmed,
+            pmid="16728979",
         ),
         MotifCofactorNeeds(motif_id=m5.id, cofactor_id=cof_mg.id, concentration="5 mM"),
         RiboceptorMechanismTriggers(riboceptor_id=rib5.id, mechanism_id=mech_translation.id),
-        EvidenceSource(
-            riboceptor_id=rib5.id,
-            motif_id=m5.id,
-            reference_id=ref_serganov_2006.id,
-            source_type=SourceTypeEnum.experimental_literature,
-            source_name="PubMed",
-            external_accession="PMID:16728979",
-            notes="E. coli K-12 thiM 5' UTR (NC_000913.3:c2185448-2185299). Crystal structure (PDB: 2GDI) and ligand recognition mechanism of the E. coli thiM TPP riboswitch.",
-        ),
-        EvidenceSource(
-            riboceptor_id=rib5.id,
-            motif_id=m5.id,
-            reference_id=None,
-            source_type=SourceTypeEnum.curated_database,
-            source_name="Rfam",
-            external_accession="RF00059",
-            notes="TPP riboswitch (THI element) family.",
-        ),
     ])
 
     # 6. C. difficile 630 pan Motif Orphan Riboswitch Candidate (RF01749)
@@ -629,6 +472,7 @@ def seed_database(db: Session) -> None:
         validation_status=ValidationStatusEnum.computationally_predicted,
         is_orphan=True,
         taxonomy_id=tax_cdiff.ncbi_taxid,
+        pmid="20230605",
         prediction_metadata={
             "method": "comparative_genomics_covariance_model",
             "tool": "CMfinder / Infernal cmsearch",
@@ -655,27 +499,6 @@ def seed_database(db: Session) -> None:
     db.add(m6)
     db.flush()
 
-    db.add_all([
-        EvidenceSource(
-            riboceptor_id=rib6.id,
-            motif_id=m6.id,
-            reference_id=ref_weinberg_2010.id,
-            source_type=SourceTypeEnum.computational_prediction,
-            source_name="PubMed",
-            external_accession="PMID:20230605",
-            notes="Conserved bacterial pan motif discovered via comparative genomics upstream of pantothenate-related genes (CD630_15140 in C. difficile 630); cognate ligand remains unidentified.",
-        ),
-        EvidenceSource(
-            riboceptor_id=rib6.id,
-            motif_id=m6.id,
-            reference_id=None,
-            source_type=SourceTypeEnum.curated_database,
-            source_name="Rfam",
-            external_accession="RF01749",
-            notes="pan motif family (seed sequence AM180355.1/1753012-1752923).",
-        ),
-    ])
-
     # 7. B. subtilis yjdF Orphan Riboswitch
     yjdf_seq = "GGAUGAAAAAACACGAUUCGGUUGGUAGUCCGGAUGCCGAAAGGUCAGUAACCUUCCACGAAAGUGGAUGUCCAUCAUCCA"
     rib7 = Riboceptor(
@@ -685,6 +508,7 @@ def seed_database(db: Session) -> None:
         validation_status=ValidationStatusEnum.experimentally_verified,
         is_orphan=True,
         taxonomy_id=tax_bsub.ncbi_taxid,
+        pmid="26843526",
     )
     db.add(rib7)
     db.flush()
@@ -709,38 +533,12 @@ def seed_database(db: Session) -> None:
             resolution=pdb_9ebv["resolution"],
             method=pdb_9ebv["method"],
             conformation_state=ConformationStateEnum.holo,
+            pmid="41277687",
         )
     )
-    db.add_all([
-        RiboceptorMechanismTriggers(riboceptor_id=rib7.id, mechanism_id=mech_translation.id),
-        EvidenceSource(
-            riboceptor_id=rib7.id,
-            motif_id=m7.id,
-            reference_id=ref_li_2016.id,
-            source_type=SourceTypeEnum.experimental_literature,
-            source_name="PubMed",
-            external_accession="PMID:26843526",
-            notes="Experimentally validated by in-line probing and lacZ reporter assays in B. subtilis; responds to synthetic azaaromatic probes while the native cellular ligand remains unknown.",
-        ),
-        EvidenceSource(
-            riboceptor_id=rib7.id,
-            motif_id=m7.id,
-            reference_id=ref_spradlin_2025.id,
-            source_type=SourceTypeEnum.experimental_literature,
-            source_name="PubMed",
-            external_accession="PMID:41277687",
-            notes="X-ray crystal structures (including PDB: 9EBV) and mutational analysis indicate the native physiological ligand is still unidentified, confirming orphan status.",
-        ),
-        EvidenceSource(
-            riboceptor_id=rib7.id,
-            motif_id=m7.id,
-            reference_id=None,
-            source_type=SourceTypeEnum.curated_database,
-            source_name="Rfam",
-            external_accession="RF01764",
-            notes="yjdF / azaaromatic riboswitch aptamer family.",
-        ),
-    ])
+    db.add(
+        RiboceptorMechanismTriggers(riboceptor_id=rib7.id, mechanism_id=mech_translation.id)
+    )
 
     db.commit()
     logger.info("Zasilanie bazy RiboceptorDB zakończone sukcesem!")

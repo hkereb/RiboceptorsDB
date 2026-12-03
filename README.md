@@ -74,7 +74,7 @@ Once the containers are running, open these local URLs in your browser:
    ```bash
    docker compose ps
    ```
-2. Open http://localhost:8000/api/health - you should see a JSON response like `{"status":"healthy","schema_version":"1.6"}`.
+2. Open http://localhost:8000/api/health - you should see a JSON response like `{"status":"healthy","schema_version":"1.7"}`.
 3. Open http://localhost:3000 - the search table should display the seeded riboceptor entries.
 
 ### 4. Common Operations

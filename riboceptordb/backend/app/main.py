@@ -8,7 +8,6 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.database import SessionLocal, get_db
 from app.models import (
-    EvidenceSource,
     GenomicContextEnum,
     InteractionTypeEnum,
     MotifCofactorNeeds,
@@ -23,10 +22,8 @@ from app.models import (
 )
 from app.schemas import (
     CofactorNeedOut,
-    EvidenceSourceOut,
     IntersectionOut,
     MechanismOut,
-    ReferenceOut,
     RiboceptorDetailOut,
     RiboceptorSummaryOut,
     RibozymeOut,
@@ -42,13 +39,20 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-def _extract_pmids(evidence_sources: List[EvidenceSource]) -> List[str]:
+def _collect_pmids(rec: Riboceptor) -> List[str]:
     pmids: List[str] = []
-    for es in sorted(evidence_sources, key=lambda x: x.id):
-        if es.reference and es.reference.pmid:
-            clean = normalize_pmid(es.reference.pmid)
-            if clean and clean not in pmids:
-                pmids.append(clean)
+
+    def _add(raw: Optional[str]) -> None:
+        clean = normalize_pmid(raw)
+        if clean and clean not in pmids:
+            pmids.append(clean)
+
+    _add(rec.pmid)
+    for m in sorted(rec.motifs, key=lambda x: x.start_coord):
+        for sl in sorted(m.stimulus_links, key=lambda x: x.id):
+            _add(sl.pmid)
+        for s3d in sorted(m.structures_3d, key=lambda x: x.id):
+            _add(s3d.pmid)
     return pmids
 
 
@@ -101,7 +105,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="RiboceptorDB REST API",
     description="Relational database and domain analysis engine for RNA-based molecular switches.",
-    version="1.6.0",
+    version="1.7.0",
     lifespan=lifespan,
 )
 
@@ -116,7 +120,7 @@ app.add_middleware(
 
 @app.get("/api/health")
 def health_check():
-    return {"status": "healthy", "schema_version": "1.6"}
+    return {"status": "healthy", "schema_version": "1.7"}
 
 
 @app.get("/api/filters")
@@ -202,13 +206,13 @@ def list_riboceptors(
 ):
     query = db.query(Riboceptor).options(
         joinedload(Riboceptor.taxonomy).joinedload(Taxonomy.rank),
+        joinedload(Riboceptor.motifs).joinedload(StructuralMotif.structures_3d),
         joinedload(Riboceptor.motifs)
         .joinedload(StructuralMotif.stimulus_links)
         .joinedload(MotifStimulusSenses.stimulus),
         joinedload(Riboceptor.motifs).joinedload(StructuralMotif.ribozyme_intersections),
         joinedload(Riboceptor.ribozymes),
         joinedload(Riboceptor.mechanism_links).joinedload(RiboceptorMechanismTriggers.mechanism),
-        joinedload(Riboceptor.evidence_sources).joinedload(EvidenceSource.reference),
     )
 
     if ncbi_taxid is not None:
@@ -259,7 +263,7 @@ def list_riboceptors(
         if architecture == "riboswitch_only" and is_aptazyme:
             continue
 
-        pmids = _extract_pmids(rec.evidence_sources)
+        pmids = _collect_pmids(rec)
 
         if q:
             q_low = q.strip().lower()
@@ -302,6 +306,7 @@ def list_riboceptors(
                 aptazyme_interaction=primary_interaction,
                 motifs_count=len(rec.motifs),
                 ribozymes_count=len(rec.ribozymes),
+                pmid=normalize_pmid(rec.pmid),
                 pmids=pmids,
             )
         )
@@ -329,9 +334,6 @@ def get_riboceptor_detail(riboceptor_id: int, db: Session = Depends(get_db)):
             joinedload(Riboceptor.mechanism_links).joinedload(
                 RiboceptorMechanismTriggers.mechanism
             ),
-            joinedload(Riboceptor.evidence_sources).joinedload(
-                EvidenceSource.reference
-            ),
         )
         .filter(Riboceptor.id == riboceptor_id)
         .first()
@@ -355,6 +357,7 @@ def get_riboceptor_detail(riboceptor_id: int, db: Session = Depends(get_db)):
                 kd_unit=sl.kd_unit,
                 activation_threshold=sl.activation_threshold,
                 evidence_level=sl.evidence_level,
+                pmid=normalize_pmid(sl.pmid),
             )
             for sl in m.stimulus_links
         ]
@@ -407,20 +410,6 @@ def get_riboceptor_detail(riboceptor_id: int, db: Session = Depends(get_db)):
     mechanisms_out = [
         MechanismOut.model_validate(ml.mechanism) for ml in rec.mechanism_links
     ]
-    evidence_sources_out = [
-        EvidenceSourceOut(
-            id=es.id,
-            motif_id=es.motif_id,
-            source_type=es.source_type,
-            source_name=es.source_name,
-            external_accession=es.external_accession,
-            notes=es.notes,
-            reference=ReferenceOut.model_validate(es.reference)
-            if es.reference
-            else None,
-        )
-        for es in sorted(rec.evidence_sources, key=lambda x: x.id)
-    ]
 
     return RiboceptorDetailOut(
         id=rec.id,
@@ -429,6 +418,7 @@ def get_riboceptor_detail(riboceptor_id: int, db: Session = Depends(get_db)):
         genomic_context=rec.genomic_context,
         validation_status=rec.validation_status,
         is_orphan=rec.is_orphan,
+        pmid=normalize_pmid(rec.pmid),
         prediction_metadata=rec.prediction_metadata,
         created_at=rec.created_at,
         taxonomy=TaxonomyOut(
@@ -442,8 +432,7 @@ def get_riboceptor_detail(riboceptor_id: int, db: Session = Depends(get_db)):
         ribozymes=ribozymes_out,
         intersections=intersections_out,
         mechanisms=mechanisms_out,
-        evidence_sources=evidence_sources_out,
-        pmids=_extract_pmids(rec.evidence_sources),
+        pmids=_collect_pmids(rec),
     )
 
 

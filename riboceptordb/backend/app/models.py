@@ -63,13 +63,6 @@ class ConformationStateEnum(str, enum.Enum):
     unknown = "unknown"
 
 
-class SourceTypeEnum(str, enum.Enum):
-    experimental_literature = "experimental_literature"
-    literature_hypothesis = "literature_hypothesis"
-    computational_prediction = "computational_prediction"
-    curated_database = "curated_database"
-
-
 class TaxonomyRank(Base):
     __tablename__ = "taxonomy_rank"
 
@@ -104,6 +97,7 @@ class Riboceptor(Base):
     __table_args__ = (
         Index("idx_riboceptor_taxonomy_id", "taxonomy_id"),
         Index("idx_riboceptor_is_orphan", "is_orphan"),
+        Index("idx_riboceptor_pmid", "pmid"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -128,6 +122,7 @@ class Riboceptor(Base):
     taxonomy_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("taxonomy.ncbi_taxid"), nullable=False
     )
+    pmid: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
     prediction_metadata: Mapped[Optional[Dict[str, Any]]] = mapped_column(
         JSON().with_variant(JSONB(), "postgresql"),
         nullable=True,
@@ -144,9 +139,6 @@ class Riboceptor(Base):
         back_populates="riboceptor", cascade="all, delete-orphan"
     )
     mechanism_links: Mapped[List["RiboceptorMechanismTriggers"]] = relationship(
-        back_populates="riboceptor", cascade="all, delete-orphan"
-    )
-    evidence_sources: Mapped[List["EvidenceSource"]] = relationship(
         back_populates="riboceptor", cascade="all, delete-orphan"
     )
 
@@ -176,9 +168,6 @@ class StructuralMotif(Base):
         back_populates="motif", cascade="all, delete-orphan"
     )
     ribozyme_intersections: Mapped[List["MotifRibozymeIntersection"]] = relationship(
-        back_populates="motif", cascade="all, delete-orphan"
-    )
-    evidence_sources: Mapped[List["EvidenceSource"]] = relationship(
         back_populates="motif", cascade="all, delete-orphan"
     )
 
@@ -252,6 +241,7 @@ class RegulatoryMechanism(Base):
 
 class Structure3D(Base):
     __tablename__ = "structure_3d"
+    __table_args__ = (Index("idx_structure_3d_pmid", "pmid"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     motif_id: Mapped[int] = mapped_column(
@@ -264,6 +254,7 @@ class Structure3D(Base):
         Enum(ConformationStateEnum, name="conformation_state_enum", create_type=False),
         default=ConformationStateEnum.unknown,
     )
+    pmid: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
 
     motif: Mapped["StructuralMotif"] = relationship(back_populates="structures_3d")
 
@@ -295,7 +286,10 @@ class MotifRibozymeIntersection(Base):
 
 class MotifStimulusSenses(Base):
     __tablename__ = "motif_stimulus_senses"
-    __table_args__ = (UniqueConstraint("motif_id", "stimulus_id"),)
+    __table_args__ = (
+        UniqueConstraint("motif_id", "stimulus_id"),
+        Index("idx_motif_stimulus_senses_pmid", "pmid"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     motif_id: Mapped[int] = mapped_column(
@@ -314,6 +308,7 @@ class MotifStimulusSenses(Base):
         nullable=False,
         default=EvidenceLevelEnum.confirmed,
     )
+    pmid: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
 
     motif: Mapped["StructuralMotif"] = relationship(back_populates="stimulus_links")
     stimulus: Mapped["Stimulus"] = relationship(back_populates="motif_links")
@@ -353,57 +348,4 @@ class RiboceptorMechanismTriggers(Base):
     riboceptor: Mapped["Riboceptor"] = relationship(back_populates="mechanism_links")
     mechanism: Mapped["RegulatoryMechanism"] = relationship(
         back_populates="riboceptor_links"
-    )
-
-
-class Reference(Base):
-    __tablename__ = "reference"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    pmid: Mapped[Optional[str]] = mapped_column(String(32), unique=True, nullable=True)
-    doi: Mapped[Optional[str]] = mapped_column(String(255), unique=True, nullable=True)
-    title: Mapped[str] = mapped_column(Text, nullable=False)
-    authors: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    journal: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    publication_year: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    created_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime, server_default=func.now()
-    )
-
-    evidence_sources: Mapped[List["EvidenceSource"]] = relationship(
-        back_populates="reference"
-    )
-
-
-class EvidenceSource(Base):
-    __tablename__ = "evidence_source"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    riboceptor_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("riboceptor.id", ondelete="CASCADE"), nullable=False
-    )
-    motif_id: Mapped[Optional[int]] = mapped_column(
-        Integer, ForeignKey("structural_motif.id", ondelete="CASCADE"), nullable=True
-    )
-    reference_id: Mapped[Optional[int]] = mapped_column(
-        Integer, ForeignKey("reference.id", ondelete="SET NULL"), nullable=True
-    )
-    source_type: Mapped[SourceTypeEnum] = mapped_column(
-        Enum(SourceTypeEnum, name="source_type_enum", create_type=False),
-        nullable=False,
-    )
-    source_name: Mapped[str] = mapped_column(String(150), nullable=False)
-    external_accession: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
-    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    created_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime, server_default=func.now()
-    )
-
-    riboceptor: Mapped["Riboceptor"] = relationship(back_populates="evidence_sources")
-    motif: Mapped[Optional["StructuralMotif"]] = relationship(
-        back_populates="evidence_sources"
-    )
-    reference: Mapped[Optional["Reference"]] = relationship(
-        back_populates="evidence_sources"
     )

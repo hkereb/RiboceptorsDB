@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DB Prototype - v1.6</title>
+  <title>DB Prototype - v1.7</title>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
   <style>
     body {
@@ -40,7 +40,7 @@
 <body x-data="riboceptorApp()" x-init="init()">
 
   <h1>
-    DB Prototype - v1.6
+    DB Prototype - v1.7
     <span class="muted" style="float: right; font-weight: normal;">
       <a href="http://localhost:8000/docs" target="_blank">[FastAPI Swagger Docs]</a>
     </span>
@@ -192,19 +192,13 @@
           <tr>
             <th>Full Sequence Length</th>
             <td class="mono" x-text="`${selected.sequence_length} nt`"></td>
-            <th>PubMed ID(s)</th>
+            <th>PubMed ID (<code>riboceptor.pmid</code>)</th>
             <td class="mono">
-              <template x-if="selected.pmids && selected.pmids.length > 0">
-                <span>
-                  <template x-for="(pmid, idx) in selected.pmids" :key="pmid">
-                    <span>
-                      <a :href="`https://pubmed.ncbi.nlm.nih.gov/${pmid}/`" target="_blank" rel="noopener noreferrer" x-text="`PMID: ${pmid}`"></a><span x-show="idx < selected.pmids.length - 1">, </span>
-                    </span>
-                  </template>
-                </span>
+              <template x-if="selected.pmid">
+                <a :href="`https://pubmed.ncbi.nlm.nih.gov/${selected.pmid}/`" target="_blank" rel="noopener noreferrer" x-text="`PMID: ${selected.pmid}`"></a>
               </template>
-              <template x-if="!selected.pmids || selected.pmids.length === 0">
-                <span class="muted">N/A</span>
+              <template x-if="!selected.pmid">
+                <span class="muted">NULL</span>
               </template>
             </td>
           </tr>
@@ -325,6 +319,7 @@
                   <th>Kd Value &amp; Unit</th>
                   <th>Activation Threshold</th>
                   <th>Evidence Level</th>
+                  <th>PubMed ID</th>
                   <th>PubChem ID</th>
                   <th>ChEBI ID</th>
                 </tr>
@@ -337,6 +332,12 @@
                     <td class="mono" x-text="st.kd_value !== null ? `${st.kd_value} ${st.kd_unit}` : 'NULL'"></td>
                     <td x-text="st.activation_threshold || 'NULL'"></td>
                     <td class="mono" x-text="st.evidence_level"></td>
+                    <td class="mono">
+                      <template x-if="st.pmid">
+                        <a :href="`https://pubmed.ncbi.nlm.nih.gov/${st.pmid}/`" target="_blank" rel="noopener noreferrer" x-text="`PMID: ${st.pmid}`"></a>
+                      </template>
+                      <template x-if="!st.pmid"><span class="muted">NULL</span></template>
+                    </td>
                     <td class="mono">
                       <template x-if="st.pubchem_id">
                         <a :href="`https://pubchem.ncbi.nlm.nih.gov/compound/${st.pubchem_id}`" target="_blank" x-text="st.pubchem_id"></a>
@@ -387,6 +388,7 @@
                   <th>Experimental Method</th>
                   <th>Resolution (&Aring;)</th>
                   <th>Conformation State</th>
+                  <th>PubMed ID</th>
                 </tr>
               </thead>
               <tbody>
@@ -398,6 +400,12 @@
                     <td x-text="s3d.method"></td>
                     <td class="mono" x-text="s3d.resolution !== null ? s3d.resolution : 'NULL'"></td>
                     <td class="mono" x-text="s3d.conformation_state"></td>
+                    <td class="mono">
+                      <template x-if="s3d.pmid">
+                        <a :href="`https://pubmed.ncbi.nlm.nih.gov/${s3d.pmid}/`" target="_blank" rel="noopener noreferrer" x-text="`PMID: ${s3d.pmid}`"></a>
+                      </template>
+                      <template x-if="!s3d.pmid"><span class="muted">NULL</span></template>
+                    </td>
                   </tr>
                 </template>
               </tbody>
@@ -461,52 +469,6 @@
                 <td class="mono" x-text="mech.id"></td>
                 <td><strong x-text="mech.mechanism_type"></strong></td>
                 <td x-text="mech.description"></td>
-              </tr>
-            </template>
-          </tbody>
-        </table>
-      </template>
-
-      <h3>Table: <code>evidence_source</code> &amp; <code>reference</code> (Provenance)</h3>
-      <template x-if="!selected.evidence_sources || selected.evidence_sources.length === 0">
-        <p class="muted">0 provenance rows in <code>evidence_source</code>.</p>
-      </template>
-      <template x-if="selected.evidence_sources && selected.evidence_sources.length > 0">
-        <table>
-          <thead>
-            <tr>
-              <th>Source Type</th>
-              <th>Source / Accession</th>
-              <th>Literature Reference</th>
-              <th>Notes</th>
-            </tr>
-          </thead>
-          <tbody>
-            <template x-for="es in selected.evidence_sources" :key="es.id">
-              <tr>
-                <td class="mono" x-text="es.source_type"></td>
-                <td>
-                  <strong x-text="es.source_name"></strong>
-                  <span class="mono muted" x-text="es.external_accession ? ` (${es.external_accession})` : ''"></span>
-                </td>
-                <td>
-                  <template x-if="es.reference">
-                    <div>
-                      <span x-text="es.reference.authors"></span>
-                      (<span x-text="es.reference.publication_year"></span>).
-                      <em x-text="es.reference.title"></em>.
-                      <strong x-text="es.reference.journal"></strong>.
-                      <template x-if="es.reference.pmid">
-                        <a :href="`https://pubmed.ncbi.nlm.nih.gov/${es.reference.pmid}/`" target="_blank" rel="noopener noreferrer" class="mono" x-text="`PMID: ${es.reference.pmid}`"></a>
-                      </template>
-                      <template x-if="!es.reference.pmid">
-                        <span class="mono muted">PMID: N/A</span>
-                      </template>
-                    </div>
-                  </template>
-                  <template x-if="!es.reference"><span class="muted">NULL</span></template>
-                </td>
-                <td x-text="es.notes || 'NULL'"></td>
               </tr>
             </template>
           </tbody>
