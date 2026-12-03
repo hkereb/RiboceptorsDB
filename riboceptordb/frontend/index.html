@@ -48,8 +48,8 @@
     <legend>Query Filters</legend>
     <div class="filters-grid">
       <div class="filter-item">
-        <label>Keyword / ID / Rfam:</label>
-        <input type="text" x-model="filters.q" @input.debounce.300ms="fetchRecords()" placeholder="e.g. c-di-GMP, RF00059" />
+        <label>Keyword / ID / Rfam / PMID:</label>
+        <input type="text" x-model="filters.q" @input.debounce.300ms="fetchRecords()" placeholder="e.g. c-di-GMP, RF00059, 20705859" />
       </div>
 
       <div class="filter-item">
@@ -93,6 +93,16 @@
       </div>
 
       <div class="filter-item">
+        <label>Ligand Status:</label>
+        <select x-model="filters.is_orphan" @change="fetchRecords()">
+          <option value="">-- All --</option>
+          <template x-for="opt in availableFilters.orphan_options" :key="String(opt.value)">
+            <option :value="String(opt.value)" x-text="opt.label"></option>
+          </template>
+        </select>
+      </div>
+
+      <div class="filter-item">
         <button @click="resetFilters()">Reset Filters</button>
       </div>
     </div>
@@ -107,7 +117,9 @@
         <th>Organism (NCBI TaxID)</th>
         <th>Genomic Context</th>
         <th>Validation Status</th>
+        <th>Ligand Status</th>
         <th>Sensed Stimuli</th>
+        <th>PubMed ID</th>
         <th>Aptazyme Intersection</th>
       </tr>
     </thead>
@@ -122,7 +134,22 @@
           </td>
           <td class="mono" x-text="item.genomic_context"></td>
           <td class="mono" x-text="item.validation_status"></td>
-          <td x-text="item.primary_stimuli.join(', ') || 'None'"></td>
+          <td class="mono" x-text="item.is_orphan ? 'orphan' : 'known'"></td>
+          <td x-text="item.primary_stimuli.length > 0 ? item.primary_stimuli.join(', ') : (item.is_orphan ? 'Unknown (orphan)' : 'None')"></td>
+          <td class="mono">
+            <template x-if="item.pmids && item.pmids.length > 0">
+              <span>
+                <template x-for="(pmid, idx) in item.pmids" :key="pmid">
+                  <span>
+                    <a :href="`https://pubmed.ncbi.nlm.nih.gov/${pmid}/`" target="_blank" rel="noopener noreferrer" @click.stop x-text="`PMID: ${pmid}`"></a><span x-show="idx < item.pmids.length - 1">, </span>
+                  </span>
+                </template>
+              </span>
+            </template>
+            <template x-if="!item.pmids || item.pmids.length === 0">
+              <span class="muted">N/A</span>
+            </template>
+          </td>
           <td class="mono" x-text="item.is_aptazyme ? `Yes (${item.aptazyme_interaction})` : 'No'"></td>
         </tr>
       </template>
@@ -157,8 +184,27 @@
               <a :href="`https://www.ncbi.nlm.nih.gov/Taxonomy/Browser/wwwtax.cgi?id=${selected.taxonomy.ncbi_taxid}`" target="_blank" class="mono" x-text="selected.taxonomy.ncbi_taxid"></a>
               (rank: <span class="mono" x-text="selected.taxonomy.rank_name"></span>)
             </td>
+            <th>Ligand Status</th>
+            <td class="mono" x-text="selected.is_orphan ? 'orphan (unknown cognate ligand)' : 'known ligand'"></td>
+          </tr>
+          <tr>
             <th>Full Sequence Length</th>
             <td class="mono" x-text="`${selected.sequence_length} nt`"></td>
+            <th>PubMed ID(s)</th>
+            <td class="mono">
+              <template x-if="selected.pmids && selected.pmids.length > 0">
+                <span>
+                  <template x-for="(pmid, idx) in selected.pmids" :key="pmid">
+                    <span>
+                      <a :href="`https://pubmed.ncbi.nlm.nih.gov/${pmid}/`" target="_blank" rel="noopener noreferrer" x-text="`PMID: ${pmid}`"></a><span x-show="idx < selected.pmids.length - 1">, </span>
+                    </span>
+                  </template>
+                </span>
+              </template>
+              <template x-if="!selected.pmids || selected.pmids.length === 0">
+                <span class="muted">N/A</span>
+              </template>
+            </td>
           </tr>
           <tr>
             <th>Full Sequence (5' &rarr; 3')</th>
@@ -240,37 +286,42 @@
           </table>
 
           <h4>&rarr; Linked Table: <code>motif_stimulus_senses</code> &amp; <code>stimulus</code></h4>
-          <table>
-            <thead>
-              <tr>
-                <th>Stimulus Name</th>
-                <th>Category</th>
-                <th>Kd Value &amp; Unit</th>
-                <th>Activation Threshold</th>
-                <th>Evidence Level</th>
-                <th>PubChem ID</th>
-                <th>ChEBI ID</th>
-              </tr>
-            </thead>
-            <tbody>
-              <template x-for="st in m.stimuli" :key="st.stimulus_id">
+          <template x-if="m.stimuli.length === 0">
+            <p class="muted" x-text="selected.is_orphan ? '0 linked stimulus rows (Orphan riboswitch: cognate physiological ligand is unknown).' : '0 linked stimulus rows.'"></p>
+          </template>
+          <template x-if="m.stimuli.length > 0">
+            <table>
+              <thead>
                 <tr>
-                  <td x-text="st.name"></td>
-                  <td class="mono" x-text="st.category"></td>
-                  <td class="mono" x-text="st.kd_value !== null ? `${st.kd_value} ${st.kd_unit}` : 'NULL'"></td>
-                  <td x-text="st.activation_threshold || 'NULL'"></td>
-                  <td class="mono" x-text="st.evidence_level"></td>
-                  <td class="mono">
-                    <template x-if="st.pubchem_id">
-                      <a :href="`https://pubchem.ncbi.nlm.nih.gov/compound/${st.pubchem_id}`" target="_blank" x-text="st.pubchem_id"></a>
-                    </template>
-                    <template x-if="!st.pubchem_id"><span>NULL</span></template>
-                  </td>
-                  <td class="mono" x-text="st.chebi_id || 'NULL'"></td>
+                  <th>Stimulus Name</th>
+                  <th>Category</th>
+                  <th>Kd Value &amp; Unit</th>
+                  <th>Activation Threshold</th>
+                  <th>Evidence Level</th>
+                  <th>PubChem ID</th>
+                  <th>ChEBI ID</th>
                 </tr>
-              </template>
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                <template x-for="st in m.stimuli" :key="st.stimulus_id">
+                  <tr>
+                    <td x-text="st.name"></td>
+                    <td class="mono" x-text="st.category"></td>
+                    <td class="mono" x-text="st.kd_value !== null ? `${st.kd_value} ${st.kd_unit}` : 'NULL'"></td>
+                    <td x-text="st.activation_threshold || 'NULL'"></td>
+                    <td class="mono" x-text="st.evidence_level"></td>
+                    <td class="mono">
+                      <template x-if="st.pubchem_id">
+                        <a :href="`https://pubchem.ncbi.nlm.nih.gov/compound/${st.pubchem_id}`" target="_blank" x-text="st.pubchem_id"></a>
+                      </template>
+                      <template x-if="!st.pubchem_id"><span>NULL</span></template>
+                    </td>
+                    <td class="mono" x-text="st.chebi_id || 'NULL'"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </template>
 
           <h4>&rarr; Linked Table: <code>motif_cofactor_needs</code> &amp; <code>cofactor</code></h4>
           <template x-if="m.cofactors.length === 0">
@@ -366,7 +417,7 @@
 
       <h3>Table: <code>riboceptor_mechanism_triggers</code> &amp; <code>regulatory_mechanism</code></h3>
       <template x-if="selected.mechanisms.length === 0">
-        <p class="muted">0 rows in <code>riboceptor_mechanism_triggers</code> (Orphan / unverified downstream regulatory mechanism).</p>
+        <p class="muted">0 rows in <code>riboceptor_mechanism_triggers</code> (No characterized downstream regulatory mechanism).</p>
       </template>
       <template x-if="selected.mechanisms.length > 0">
         <table>
@@ -419,7 +470,10 @@
                       <em x-text="es.reference.title"></em>.
                       <strong x-text="es.reference.journal"></strong>.
                       <template x-if="es.reference.pmid">
-                        <a :href="`https://pubmed.ncbi.nlm.nih.gov/${es.reference.pmid}/`" target="_blank" class="mono" x-text="`PMID:${es.reference.pmid}`"></a>
+                        <a :href="`https://pubmed.ncbi.nlm.nih.gov/${es.reference.pmid}/`" target="_blank" rel="noopener noreferrer" class="mono" x-text="`PMID: ${es.reference.pmid}`"></a>
+                      </template>
+                      <template x-if="!es.reference.pmid">
+                        <span class="mono muted">PMID: N/A</span>
                       </template>
                     </div>
                   </template>
@@ -439,8 +493,8 @@
       return {
         records: [],
         selected: null,
-        availableFilters: { organisms: [], stimulus_categories: [], validation_statuses: [] },
-        filters: { q: '', ncbi_taxid: '', stimulus_category: '', architecture: '', validation_status: '' },
+        availableFilters: { organisms: [], stimulus_categories: [], validation_statuses: [], orphan_options: [] },
+        filters: { q: '', ncbi_taxid: '', stimulus_category: '', architecture: '', validation_status: '', is_orphan: '' },
         apiPreview: { taxid: 7955, pdb: '7ELP', result: null },
 
         async init() {
@@ -469,7 +523,7 @@
         },
 
         resetFilters() {
-          this.filters = { q: '', ncbi_taxid: '', stimulus_category: '', architecture: '', validation_status: '' };
+          this.filters = { q: '', ncbi_taxid: '', stimulus_category: '', architecture: '', validation_status: '', is_orphan: '' };
           this.fetchRecords();
         }
       };

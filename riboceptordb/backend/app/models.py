@@ -2,6 +2,7 @@ import enum
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 from sqlalchemy import (
+    Boolean,
     DateTime,
     Enum,
     Float,
@@ -13,6 +14,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -22,7 +24,6 @@ from app.database import Base
 class ValidationStatusEnum(str, enum.Enum):
     experimentally_verified = "experimentally_verified"
     computationally_predicted = "computationally_predicted"
-    orphan = "orphan"
 
 
 class GenomicContextEnum(str, enum.Enum):
@@ -100,6 +101,7 @@ class Riboceptor(Base):
     __tablename__ = "riboceptor"
     __table_args__ = (
         Index("idx_riboceptor_taxonomy_id", "taxonomy_id"),
+        Index("idx_riboceptor_is_orphan", "is_orphan"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -114,6 +116,12 @@ class Riboceptor(Base):
         Enum(ValidationStatusEnum, name="validation_status_enum", create_type=False),
         nullable=False,
         default=ValidationStatusEnum.experimentally_verified,
+    )
+    is_orphan: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
     )
     taxonomy_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("taxonomy.ncbi_taxid"), nullable=False

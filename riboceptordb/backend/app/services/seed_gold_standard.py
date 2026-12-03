@@ -231,13 +231,31 @@ def seed_database(db: Session) -> None:
         url="https://pubmed.ncbi.nlm.nih.gov/16728979/",
     )
     ref_mccown_2017 = Reference(
-        pmid="28483889",
+        pmid="28396576",
         doi="10.1261/rna.061234.117",
         title="Riboswitch diversity and distribution",
         authors="McCown PJ, Corbino KA, Stav S, Sherlock ME, Breaker RR",
         journal="RNA",
         publication_year=2017,
-        url="https://pubmed.ncbi.nlm.nih.gov/28483889/",
+        url="https://pubmed.ncbi.nlm.nih.gov/28396576/",
+    )
+    ref_li_2016 = Reference(
+        pmid="26843526",
+        doi="10.1261/rna.054890.115",
+        title="The yjdF riboswitch candidate regulates gene expression by binding diverse azaaromatic compounds",
+        authors="Li S, Hwang XY, Stav S, Breaker RR",
+        journal="RNA",
+        publication_year=2016,
+        url="https://pubmed.ncbi.nlm.nih.gov/26843526/",
+    )
+    ref_spradlin_2025 = Reference(
+        pmid="41277687",
+        doi="10.1093/nar/gkaf1278",
+        title="Structural and functional clues challenge the hypothesis that the yjdF riboswitch is natively regulated through broad recognition of azaaromatic compounds",
+        authors="Spradlin SF, Dickerson KA, Batey RT",
+        journal="Nucleic Acids Research",
+        publication_year=2025,
+        url="https://pubmed.ncbi.nlm.nih.gov/41277687/",
     )
     db.add_all([
         ref_lee_2010,
@@ -247,6 +265,8 @@ def seed_database(db: Session) -> None:
         ref_morita_1999,
         ref_serganov_2006,
         ref_mccown_2017,
+        ref_li_2016,
+        ref_spradlin_2025,
     ])
     db.flush()
 
@@ -598,7 +618,8 @@ def seed_database(db: Session) -> None:
         name="B. subtilis ykkC-yxkD Subtype 2e Orphan Riboswitch Candidate",
         full_sequence="AAAGGGAAUCCCGUUGAUCUGGCUGGCUAAAGCCAGAUCAACGGGAUUCCCUUUUUUUAU",
         genomic_context=GenomicContextEnum.utr_5,
-        validation_status=ValidationStatusEnum.orphan,
+        validation_status=ValidationStatusEnum.computationally_predicted,
+        is_orphan=True,
         taxonomy_id=tax_bsub.ncbi_taxid,
         prediction_metadata={
             "method": "covariance_model_search",
@@ -642,6 +663,71 @@ def seed_database(db: Session) -> None:
             source_name="Infernal cmscan",
             external_accession="RF00442",
             notes="Variant ykkC subtype 2 orphan candidate identified via comparative genomics / covariance model search.",
+        ),
+    ])
+
+    yjdf_seq = "GGAUGAAAAAACACGAUUCGGUUGGUAGUCCGGAUGCCGAAAGGUCAGUAACCUUCCACGAAAGUGGAUGUCCAUCAUCCA"
+    rib7 = Riboceptor(
+        name="B. subtilis yjdF Orphan Riboswitch",
+        full_sequence=yjdf_seq,
+        genomic_context=GenomicContextEnum.utr_5,
+        validation_status=ValidationStatusEnum.experimentally_verified,
+        is_orphan=True,
+        taxonomy_id=tax_bsub.ncbi_taxid,
+    )
+    db.add(rib7)
+    db.flush()
+
+    m7 = StructuralMotif(
+        riboceptor_id=rib7.id,
+        name="yjdF Aptamer Domain",
+        rfam_id="RF01764",
+        sequence_fasta=yjdf_seq,
+        dot_bracket=None,
+        start_coord=1,
+        end_coord=len(yjdf_seq),
+    )
+    db.add(m7)
+    db.flush()
+
+    pdb_9ebv = ExternalBioAPIClient.fetch_rcsb_pdb_metadata("9EBV", 2.52, "X-RAY DIFFRACTION")
+    db.add(
+        Structure3D(
+            motif_id=m7.id,
+            pdb_id=pdb_9ebv["pdb_id"],
+            resolution=pdb_9ebv["resolution"],
+            method=pdb_9ebv["method"],
+            conformation_state=ConformationStateEnum.holo,
+        )
+    )
+    db.add_all([
+        RiboceptorMechanismTriggers(riboceptor_id=rib7.id, mechanism_id=mech_translation.id),
+        EvidenceSource(
+            riboceptor_id=rib7.id,
+            motif_id=m7.id,
+            reference_id=ref_li_2016.id,
+            source_type=SourceTypeEnum.experimental_literature,
+            source_name="PubMed",
+            external_accession="PMID:26843526",
+            notes="Experimentally validated by in-line probing and lacZ reporter assays in B. subtilis; responds to synthetic azaaromatic probes while the native cellular ligand remains unknown.",
+        ),
+        EvidenceSource(
+            riboceptor_id=rib7.id,
+            motif_id=m7.id,
+            reference_id=ref_spradlin_2025.id,
+            source_type=SourceTypeEnum.experimental_literature,
+            source_name="PubMed",
+            external_accession="PMID:41277687",
+            notes="X-ray crystal structures (including PDB: 9EBV) and mutational analysis indicate the native physiological ligand is still unidentified, confirming orphan status.",
+        ),
+        EvidenceSource(
+            riboceptor_id=rib7.id,
+            motif_id=m7.id,
+            reference_id=None,
+            source_type=SourceTypeEnum.curated_database,
+            source_name="Rfam",
+            external_accession="RF01764",
+            notes="yjdF / azaaromatic riboswitch aptamer family.",
         ),
     ])
 

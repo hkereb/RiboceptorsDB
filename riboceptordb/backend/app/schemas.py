@@ -129,6 +129,7 @@ class RiboceptorSummaryOut(BaseModel):
     name: str
     genomic_context: GenomicContextEnum
     validation_status: ValidationStatusEnum
+    is_orphan: bool = False
     sequence_length: int
     taxonomy: TaxonomyOut
     primary_stimuli: List[str]
@@ -138,6 +139,7 @@ class RiboceptorSummaryOut(BaseModel):
     aptazyme_interaction: Optional[InteractionTypeEnum] = None
     motifs_count: int
     ribozymes_count: int
+    pmids: List[str] = []
 
     @computed_field
     @property
@@ -151,6 +153,7 @@ class RiboceptorDetailOut(BaseModel):
     full_sequence: str
     genomic_context: GenomicContextEnum
     validation_status: ValidationStatusEnum
+    is_orphan: bool = False
     prediction_metadata: Optional[Dict[str, Any]] = None
     created_at: Optional[datetime] = None
     taxonomy: TaxonomyOut
@@ -159,6 +162,7 @@ class RiboceptorDetailOut(BaseModel):
     intersections: List[IntersectionOut]
     mechanisms: List[MechanismOut]
     evidence_sources: List[EvidenceSourceOut] = []
+    pmids: List[str] = []
 
     @computed_field
     @property

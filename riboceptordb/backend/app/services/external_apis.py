@@ -1,15 +1,34 @@
 import logging
+import re
 from typing import Any, Dict, Optional
 import httpx
 from app.config import settings
 
 logger = logging.getLogger(__name__)
 
+_PMID_URL_RE = re.compile(r"pubmed\.ncbi\.nlm\.nih\.gov/(\d+)", re.IGNORECASE)
+_PMID_PREFIX_RE = re.compile(r"^(?:pmid\s*[:#]?\s*)?(\d+)$", re.IGNORECASE)
+
+
+def normalize_pmid(raw_value: Optional[str]) -> Optional[str]:
+    """Extract a clean numeric PubMed ID without prefixes, or return None."""
+    if not raw_value:
+        return None
+    text = str(raw_value).strip()
+    url_match = _PMID_URL_RE.search(text)
+    if url_match:
+        return url_match.group(1)
+    prefix_match = _PMID_PREFIX_RE.match(text)
+    if prefix_match:
+        return prefix_match.group(1)
+    return None
+
 
 class ExternalBioAPIClient:
-    """Klient HTTP dla NCBI E-utilities (Taxonomy) oraz RCSB PDB REST API."""
+    """HTTP client for NCBI E-utilities (Taxonomy, PubMed) and RCSB PDB REST API."""
 
     NCBI_SUMMARY_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi"
+    NCBI_ESEARCH_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi"
     RCSB_ENTRY_URL = "https://data.rcsb.org/rest/v1/core/entry"
 
     @classmethod
@@ -97,3 +116,42 @@ class ExternalBioAPIClient:
                 "resolution": fallback_resolution,
                 "method": fallback_method,
             }
+
+    @classmethod
+    def resolve_pmid(
+        cls,
+        doi: Optional[str] = None,
+        title: Optional[str] = None,
+    ) -> Optional[str]:
+        """Resolve an unambiguous PubMed ID via NCBI E-utilities using DOI or exact title."""
+        queries = []
+        if doi and doi.strip():
+            queries.append(f'"{doi.strip()}"[DOI]')
+        if title and title.strip():
+            queries.append(f'"{title.strip()}"[Title]')
+
+        if not queries:
+            return None
+
+        with httpx.Client(timeout=settings.external_api_timeout) as client:
+            for term in queries:
+                try:
+                    resp = client.get(
+                        cls.NCBI_ESEARCH_URL,
+                        params={
+                            "db": "pubmed",
+                            "term": term,
+                            "retmode": "json",
+                            "retmax": "2",
+                            "email": settings.ncbi_email,
+                        },
+                    )
+                    resp.raise_for_status()
+                    id_list = resp.json().get("esearchresult", {}).get("idlist", [])
+                    # Only accept an unambiguous single PubMed match.
+                    if len(id_list) == 1:
+                        return normalize_pmid(id_list[0])
+                except Exception as exc:
+                    logger.warning(f"[PubMed API] Lookup failed for term={term}: {exc}")
+
+        return None

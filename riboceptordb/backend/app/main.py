@@ -35,11 +35,21 @@ from app.schemas import (
     Structure3DOut,
     TaxonomyOut,
 )
-from app.services.external_apis import ExternalBioAPIClient
+from app.services.external_apis import ExternalBioAPIClient, normalize_pmid
 from app.services.seed_gold_standard import seed_database
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+def _extract_pmids(evidence_sources: List[EvidenceSource]) -> List[str]:
+    pmids: List[str] = []
+    for es in sorted(evidence_sources, key=lambda x: x.id):
+        if es.reference and es.reference.pmid:
+            clean = normalize_pmid(es.reference.pmid)
+            if clean and clean not in pmids:
+                pmids.append(clean)
+    return pmids
 
 
 def build_taxonomy_subtree_cte(root_taxid: int):
@@ -134,6 +144,10 @@ def get_available_filters(db: Session = Depends(get_db)):
         "genomic_contexts": [g.value for g in GenomicContextEnum],
         "stimulus_categories": [c.value for c in StimulusCategoryEnum],
         "validation_statuses": [v.value for v in ValidationStatusEnum],
+        "orphan_options": [
+            {"value": False, "label": "Known ligand"},
+            {"value": True, "label": "Orphan (unknown ligand)"},
+        ],
         "interaction_types": [i.value for i in InteractionTypeEnum],
     }
 
@@ -169,7 +183,7 @@ def get_taxonomy_descendants(ncbi_taxid: int, db: Session = Depends(get_db)):
 
 @app.get("/api/riboceptors", response_model=List[RiboceptorSummaryOut])
 def list_riboceptors(
-    q: Optional[str] = Query(None, description="Wyszukiwanie pełnotekstowe (nazwa, ligand, Rfam)"),
+    q: Optional[str] = Query(None, description="Wyszukiwanie pełnotekstowe (nazwa, ligand, Rfam, PMID)"),
     ncbi_taxid: Optional[int] = Query(
         None, description="Filtr po NCBI Taxonomy ID (rekurencyjnie obejmuje potomków)"
     ),
@@ -178,6 +192,9 @@ def list_riboceptors(
     ),
     stimulus_category: Optional[StimulusCategoryEnum] = Query(None, description="Kategoria bodźca"),
     validation_status: Optional[ValidationStatusEnum] = Query(None, description="Status walidacji"),
+    is_orphan: Optional[bool] = Query(
+        None, description="Filtr statusu liganda: true (orphan / nieznany ligand), false (znany ligand)"
+    ),
     architecture: Optional[str] = Query(
         None, description="Filtr architektury: 'aptazyme_overlapping', 'aptazyme_adjacent', 'riboswitch_only'"
     ),
@@ -191,6 +208,7 @@ def list_riboceptors(
         joinedload(Riboceptor.motifs).joinedload(StructuralMotif.ribozyme_intersections),
         joinedload(Riboceptor.ribozymes),
         joinedload(Riboceptor.mechanism_links).joinedload(RiboceptorMechanismTriggers.mechanism),
+        joinedload(Riboceptor.evidence_sources).joinedload(EvidenceSource.reference),
     )
 
     if ncbi_taxid is not None:
@@ -204,6 +222,9 @@ def list_riboceptors(
 
     if validation_status is not None:
         query = query.filter(Riboceptor.validation_status == validation_status)
+
+    if is_orphan is not None:
+        query = query.filter(Riboceptor.is_orphan == is_orphan)
 
     records = query.order_by(Riboceptor.id.asc()).all()
     results: List[RiboceptorSummaryOut] = []
@@ -238,6 +259,8 @@ def list_riboceptors(
         if architecture == "riboswitch_only" and is_aptazyme:
             continue
 
+        pmids = _extract_pmids(rec.evidence_sources)
+
         if q:
             q_low = q.strip().lower()
             searchable_blob = " ".join(
@@ -247,6 +270,9 @@ def list_riboceptors(
                     rec.taxonomy.scientific_name.lower(),
                     " ".join(s.lower() for s in stimuli_names),
                     " ".join(rfam_ids),
+                    " ".join(pmids),
+                    " ".join(f"pmid:{p}" for p in pmids),
+                    "orphan" if rec.is_orphan else "",
                 ]
             )
             if q_low not in searchable_blob:
@@ -260,6 +286,7 @@ def list_riboceptors(
                 name=rec.name,
                 genomic_context=rec.genomic_context,
                 validation_status=rec.validation_status,
+                is_orphan=rec.is_orphan,
                 sequence_length=len(rec.full_sequence),
                 taxonomy=TaxonomyOut(
                     ncbi_taxid=rec.taxonomy.ncbi_taxid,
@@ -275,6 +302,7 @@ def list_riboceptors(
                 aptazyme_interaction=primary_interaction,
                 motifs_count=len(rec.motifs),
                 ribozymes_count=len(rec.ribozymes),
+                pmids=pmids,
             )
         )
 
@@ -400,6 +428,7 @@ def get_riboceptor_detail(riboceptor_id: int, db: Session = Depends(get_db)):
         full_sequence=rec.full_sequence,
         genomic_context=rec.genomic_context,
         validation_status=rec.validation_status,
+        is_orphan=rec.is_orphan,
         prediction_metadata=rec.prediction_metadata,
         created_at=rec.created_at,
         taxonomy=TaxonomyOut(
@@ -414,6 +443,7 @@ def get_riboceptor_detail(riboceptor_id: int, db: Session = Depends(get_db)):
         intersections=intersections_out,
         mechanisms=mechanisms_out,
         evidence_sources=evidence_sources_out,
+        pmids=_extract_pmids(rec.evidence_sources),
     )
 
 

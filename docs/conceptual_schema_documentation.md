@@ -19,6 +19,7 @@
         * `full_sequence`: complete nucleotide string
         * `genomic_context`: location in the genome (e.g., 5' UTR)
         * `validation_status`: indicates if it is experimentally verified or computationally predicted
+        * `is_orphan`: indicates whether the cognate physiological ligand is currently unknown (orphan riboswitch), independent of `validation_status`
 
 * **STRUCTURAL MOTIF:** the sensory domain (aptamer). Separated from the Riboceptor so that the database can store Tandem Riboswitches (one RNA strand containing multiple independent sensing pockets)
     * Attributes:
